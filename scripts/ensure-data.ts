@@ -1,8 +1,9 @@
 // 빌드 전 단계: 수집 데이터가 없으면 샘플로 채우고, 브라우저용 경량 파일을 만든다.
-//   public/index.json  목록·필터용 (PRD: 1MB 이하 목표)
+//   public/index.json  목록·필터용 (PRD: 전송 크기 gzip 1MB 이하 목표)
 //   public/search.json 키워드 검색용 본문 (검색창을 쓸 때만 불러온다)
 //   public/meta.json   데이터 기준일
 import { existsSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { writeFile, mkdir, rm } from 'node:fs/promises';
 import { DATA_DIR, PUBLIC_DIR, loadData } from './data-io.ts';
 import { build } from './fetch.ts';
@@ -90,5 +91,9 @@ await Promise.all(
   ),
 );
 
+// PRD 기준은 전송 크기(gzip). 원본은 한글 약 1만 건이라 1MB를 넘는 게 정상이다.
 const kb = (Buffer.byteLength(idx) / 1024).toFixed(0);
-console.log(`index.json ${index.length}건, ${kb}KB${+kb > 1024 ? '  ⚠ PRD 목표(1MB) 초과' : ''}`);
+const gzKb = (gzipSync(idx).length / 1024).toFixed(0);
+console.log(
+  `index.json ${index.length}건, 원본 ${kb}KB · 전송(gzip) ${gzKb}KB${+gzKb > 1024 ? '  ⚠ PRD 목표(전송 1MB) 초과' : ''}`,
+);
