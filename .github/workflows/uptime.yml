@@ -1,0 +1,76 @@
+# 가동 감시 (30분마다, 무료)
+#   1) 첫 화면이 열리는지 (3번 재시도 후에도 안 되면 장애)
+#   2) 데이터가 멈추지 않았는지 (데이터 기준일이 2일 넘게 지났으면 알림 — 예약 실행이 꺼진 경우도 잡는다)
+# 문제가 생기면 이슈를 열고(저장소 주인 @멘션 → 메일), 정상으로 돌아오면 "복구됨" 댓글을 달고 닫는다.
+# 알림 테스트: Actions → uptime → Run workflow → path 에 없는 주소(예: /uptime-test-404/) 입력.
+# GitHub 예약 실행은 몇 분~수십 분 늦을 수 있어, 외부 감시(UptimeRobot 등)를 함께 쓰길 권한다.
+name: uptime
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      path:
+        description: '확인할 경로 (테스트용, 기본 /)'
+        default: /
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SITE: ${{ vars.SITE_URL }}${{ vars.BASE_PATH }}
+      CHECK_PATH: ${{ inputs.path || '/' }}
+      OWNER: ${{ github.repository_owner }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: 확인
+        id: probe
+        run: |
+          URL="${SITE%/}${CHECK_PATH}"
+          CODE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 3 --retry-delay 20 --retry-all-errors "$URL" || echo 000)
+          echo "접속 $URL → $CODE"
+          DOWN=""; STALE=""
+          [ "$CODE" = "200" ] || DOWN="$URL 이 열리지 않아요 (HTTP $CODE)."
+          DATE=$(curl -fsS --max-time 20 "${SITE%/}/meta.json" | sed -n 's/.*"dataDate":"\([0-9-]*\)".*/\1/p' || true)
+          TODAY=$(TZ=Asia/Seoul date +%F)
+          if [ -n "$DATE" ]; then
+            AGE=$(( ( $(date -u -d "$TODAY" +%s) - $(date -u -d "$DATE" +%s) ) / 86400 ))
+            echo "데이터 기준일 $DATE (오늘 $TODAY, ${AGE}일 전)"
+            [ "$AGE" -le 2 ] || STALE="데이터 기준일이 $DATE 로 ${AGE}일째 갱신되지 않았어요. Actions 탭에서 daily 예약 실행이 꺼졌거나 계속 실패하는지 확인하세요."
+          elif [ -z "$DOWN" ]; then
+            STALE="meta.json 을 읽지 못해 데이터 기준일을 확인할 수 없어요."
+          fi
+          echo "down=$DOWN" >> "$GITHUB_OUTPUT"
+          echo "stale=$STALE" >> "$GITHUB_OUTPUT"
+
+      - name: 알림·복구
+        env:
+          DOWN: ${{ steps.probe.outputs.down }}
+          STALE: ${{ steps.probe.outputs.stale }}
+        run: |
+          NOW=$(TZ=Asia/Seoul date '+%F %H:%M')
+          alert() { # $1 제목, $2 내용(비어 있으면 정상)
+            NUM=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$1\" in:title" --json number -q '.[0].number')
+            if [ -n "$2" ]; then
+              BODY=$(printf '@%s %s 가동 감시에서 문제를 찾았어요.\n\n- %s\n- 기록: %s\n\n정상으로 돌아오면 이 이슈는 자동으로 닫혀요.' "$OWNER" "$NOW" "$2" "$RUN_URL")
+              # 이미 열려 있으면 30분마다 메일이 쌓이지 않게 새 댓글은 달지 않는다
+              [ -n "$NUM" ] || gh issue create -R "$GITHUB_REPOSITORY" -t "$1" -b "$BODY"
+              echo "::error::$2"
+            elif [ -n "$NUM" ]; then
+              gh issue close "$NUM" -R "$GITHUB_REPOSITORY" -c "복구됨: $NOW 확인 결과 정상이에요. $RUN_URL"
+            fi
+          }
+          alert "사이트 접속 장애" "$DOWN"
+          alert "데이터 갱신 멈춤" "$STALE"
+          [ -z "$DOWN$STALE" ]

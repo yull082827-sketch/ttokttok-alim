@@ -1,4 +1,4 @@
-# 매일 04:00 KST(19:00 UTC) 수집 → 검증 → 빌드 → GitHub Pages 배포
+# 매일 04:00 KST(19:00 UTC) 수집 → 검증 → 빌드 → GitHub Pages 배포 → 점검 리포트
 #
 # 처음 한 번 설정 (저장소 Settings):
 #   Secrets and variables → Actions
@@ -7,14 +7,27 @@
 #                BASE_PATH       예: /저장소이름  (커스텀 도메인이면 비워 둠)
 #   Pages → Source: GitHub Actions
 #
-# 실패하면: 배포를 하지 않으므로 어제 사이트가 그대로 남고, "자동 수집·배포 실패" 이슈가 열린다.
-# 주의: GitHub 는 공개 저장소에 60일간 커밋이 없으면 예약 실행을 끈다(미리 메일로 알림). 그 전에 커밋하거나 Actions 탭에서 다시 켠다.
+# 알림
+#   실패하면 배포를 하지 않으므로 어제 사이트가 그대로 남고, 이슈가 열린다 (저장소 주인을 @멘션 → 메일).
+#     - 건수가 전날보다 30% 넘게 줄면: "수집 건수 급감 — 배포 중단" 이슈
+#     - 그 밖의 실패: "자동 수집·배포 실패" 이슈
+#   다음 실행이 성공하면 열린 실패 이슈에 "복구됨" 댓글을 달고 닫는다.
+#   알림 테스트: Actions → daily → Run workflow → test_alert 에서 failure 또는 drop 선택.
+#
+# 리포트: 성공·실패 모두 reports/YYYY-MM-DD.md 로 저장소에 커밋한다 ([skip ci] 라 다시 실행되지 않음).
+#   매일 커밋이 생기므로 "60일간 활동이 없으면 예약 실행 중지" 규칙에도 걸리지 않는다.
 name: daily
 
 on:
   schedule:
     - cron: '0 19 * * *'
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: '알림 테스트 (none: 평소처럼 실행)'
+        type: choice
+        default: none
+        options: [none, failure, drop]
   push:
     branches: [main]
 
@@ -34,12 +47,20 @@ jobs:
       BASE_PATH: ${{ vars.BASE_PATH }}
       CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
       HAS_KEY: ${{ secrets.DATA_GO_KR_KEY != '' }}
+      TEST_ALERT: ${{ inputs.test_alert || 'none' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: 설정 확인
         run: |
           if [ -z "$SITE_URL" ]; then echo "::error::저장소 Variables 에 SITE_URL 이 없어요. 링크·캘린더 주소가 example.com 으로 나갑니다."; exit 1; fi
           if [ "$HAS_KEY" != "true" ]; then echo "::error::저장소 Secrets 에 DATA_GO_KR_KEY 가 없어요."; exit 1; fi
           if [ -z "$CONTACT_EMAIL" ]; then echo "::warning::저장소 Variables 에 CONTACT_EMAIL 이 없어요. 안내 페이지의 오류 신고 메일 버튼이 숨겨집니다."; fi
+
+      - name: 알림 테스트 (failure)
+        if: env.TEST_ALERT == 'failure'
+        run: |
+          mkdir -p out && echo "알림 테스트: 일부러 실패시킨 실행이에요. 사이트는 바뀌지 않아요." > out/reason.txt
+          cat out/reason.txt; exit 1
 
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,18 +70,30 @@ jobs:
       - run: npm ci
       - run: npm test
 
-      # 어제 배포본의 건수 (30% 넘게 줄면 수집 단계가 멈춘다). 첫 배포 땐 0.
-      - name: 이전 건수 확인
+      # 어제 배포본의 건수(30% 넘게 줄면 수집 단계가 멈춘다)와 서비스 목록(리포트의 신규·수정·삭제 비교용). 첫 배포 땐 0.
+      - name: 어제 배포본 확인
         run: |
-          PREV=$(curl -fsS --max-time 20 "${SITE_URL%/}${BASE_PATH%/}/meta.json" 2>/dev/null \
+          BASE="${SITE_URL%/}${BASE_PATH%/}"
+          PREV=$(curl -fsS --max-time 20 "$BASE/meta.json" 2>/dev/null \
             | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const m=JSON.parse(s);console.log(m.source==='api'?m.count:0)}catch{console.log(0)}})" || echo 0)
-          echo "PREV_COUNT=${PREV:-0}" >> "$GITHUB_ENV"
-          echo "이전 건수: ${PREV:-0}"
+          PREV=${PREV:-0}
+          if [ "$TEST_ALERT" = "drop" ]; then PREV=$((PREV * 2)); echo "알림 테스트(drop): 이전 건수를 ${PREV} 로 가정해요."; fi
+          echo "PREV_COUNT=$PREV" >> "$GITHUB_ENV"
+          echo "이전 건수: $PREV"
+          mkdir -p data
+          curl -fsS --max-time 30 "$BASE/snapshot.json" -o data/prev-snapshot.json || { rm -f data/prev-snapshot.json; echo "어제 목록 없음 (리포트의 신규·수정·삭제는 비교 불가)"; }
 
       - name: 공공데이터 수집·검증
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: node scripts/fetch.ts
+        run: |
+          mkdir -p out
+          node scripts/fetch.ts 2> >(tee out/fetch-err.log >&2)
+
+      - name: 신청 링크 점검 (실패해도 배포는 계속)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/check-links.ts
 
       - run: npm run build
 
@@ -68,6 +101,7 @@ jobs:
         run: |
           test -f dist/index.html
           test -f dist/index.json
+          test -f dist/snapshot.json
           N=$(ls dist/s | wc -l)
           echo "상세 페이지 ${N}개"
           if [ "$N" -lt 1000 ]; then echo "::error::상세 페이지가 너무 적어요 (${N})"; exit 1; fi
@@ -80,9 +114,35 @@ jobs:
           fi
           test -f dist/sw.js
 
+      - name: 점검 리포트 작성
+        run: node scripts/report.ts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: reports/
+          retention-days: 7
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+      # 실패 사유를 알림 단계로 넘긴다
+      - name: 실패 사유 기록
+        if: failure()
+        run: |
+          mkdir -p out
+          if [ ! -s out/reason.txt ]; then
+            R=$(grep -m1 '수집 중단:' out/fetch-err.log 2>/dev/null | sed 's/^.*수집 중단: //' || true)
+            echo "${R:-수집 이후 단계(빌드·검증)에서 실패했어요. 실행 기록의 로그를 확인하세요.}" > out/reason.txt
+          fi
+          cat out/reason.txt
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-reason
+          path: out/reason.txt
+          retention-days: 7
 
   deploy:
     needs: build
@@ -98,19 +158,84 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
-  # 실패를 놓치지 않게 이슈로 알린다 (같은 제목 이슈가 열려 있으면 댓글만 단다)
+  # 성공: 리포트 커밋 + 열려 있던 실패 이슈를 "복구됨"으로 닫는다
+  report:
+    needs: [build, deploy]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: report
+          path: new-report/
+      - name: 전체 실행 시간 채우고 커밋
+        run: |
+          mkdir -p reports
+          F="reports/$(ls new-report | head -1)"
+          mv new-report/*.md reports/
+          START=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          SEC=$(( $(date -u +%s) - $(date -u -d "$START" +%s) ))
+          TOTAL="$((SEC / 60))분 $((SEC % 60))초 (시작부터 배포 완료까지)"
+          sed -i "s/{{TOTAL}}/$TOTAL/" "$F"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/
+          git commit -m "점검 리포트 $(basename "$F" .md) [skip ci]" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+      - name: 실패 이슈 닫기
+        run: |
+          for T in "자동 수집·배포 실패" "수집 건수 급감 — 배포 중단"; do
+            for N in $(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$T\" in:title" --json number -q '.[].number'); do
+              gh issue close "$N" -R "$GITHUB_REPOSITORY" -c "복구됨: $(TZ=Asia/Seoul date '+%F %H:%M') 실행이 성공해 사이트가 최신 데이터로 배포됐어요. $RUN_URL"
+            done
+          done
+
+  # 실패: 이슈(저장소 주인 @멘션 → 메일) + 실패 리포트 커밋
   notify-failure:
     needs: [build, deploy]
-    if: failure() && github.event_name != 'push'
+    if: failure()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
+      contents: write
       issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      OWNER: ${{ github.repository_owner }}
     steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: failure-reason
+          path: out/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 이슈로 알리기
         run: |
-          TITLE="자동 수집·배포 실패"
-          NUM=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "$TITLE in:title" --json number -q '.[0].number')
-          BODY="$(date -u +%F) 실행 실패. 사이트는 이전 데이터로 유지 중이에요. 로그: $RUN_URL"
+          REASON=$(cat out/reason.txt 2>/dev/null || echo "배포 단계에서 실패했어요. 실행 기록의 로그를 확인하세요.")
+          echo "REASON<<EOF" >> "$GITHUB_ENV"; echo "$REASON" >> "$GITHUB_ENV"; echo "EOF" >> "$GITHUB_ENV"
+          case "$REASON" in *건수\ 급감*) TITLE="수집 건수 급감 — 배포 중단";; *) TITLE="자동 수집·배포 실패";; esac
+          BODY=$(printf '@%s %s 실행이 실패했어요.\n\n- 사유: %s\n- 사이트: 배포하지 않아 이전 데이터로 유지 중이에요.\n- 로그: %s\n\n다음 실행이 성공하면 이 이슈는 자동으로 닫혀요.' \
+            "$OWNER" "$(TZ=Asia/Seoul date '+%F %H:%M')" "$REASON" "$RUN_URL")
+          NUM=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number -q '.[0].number')
           if [ -n "$NUM" ]; then gh issue comment "$NUM" -R "$GITHUB_REPOSITORY" -b "$BODY"; else gh issue create -R "$GITHUB_REPOSITORY" -t "$TITLE" -b "$BODY"; fi
+      - name: 실패 리포트 커밋
+        run: |
+          node scripts/report.ts --failed "$REASON"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/
+          git commit -m "점검 리포트 $(TZ=Asia/Seoul date +%F) (실패) [skip ci]" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

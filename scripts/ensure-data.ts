@@ -2,6 +2,7 @@
 //   public/index.json  목록·필터용 (PRD: 전송 크기 gzip 1MB 이하 목표)
 //   public/search.json 키워드 검색용 본문 (검색창을 쓸 때만 불러온다)
 //   public/meta.json   데이터 기준일
+//   public/snapshot.json 서비스ID → 수정일시 (다음 날 리포트의 신규·수정·삭제 비교용)
 import { existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { writeFile, mkdir, rm } from 'node:fs/promises';
@@ -63,6 +64,8 @@ const idx = JSON.stringify(index);
 await writeFile(new URL('index.json', PUBLIC_DIR), idx);
 await writeFile(new URL('search.json', PUBLIC_DIR), JSON.stringify(search));
 await writeFile(new URL('meta.json', PUBLIC_DIR), JSON.stringify(meta));
+// 다음 날 점검 리포트가 신규·수정·삭제를 세도록, 서비스ID → 수정일시 목록을 같이 배포한다
+await writeFile(new URL('snapshot.json', PUBLIC_DIR), JSON.stringify(Object.fromEntries(services.map((s) => [s.id, s.updatedAt]))));
 // 첫 화면 "이번 주 마감"용 작은 목록. 전체 목록(index.json, 수 MB)을 휴대폰에서 읽으면 화면이 몇 초 멈춘다.
 // 빌드가 하루 이틀 밀려도 7일 창이 비지 않게 14일치를 넣고, 날짜 거르기는 브라우저가 한다.
 const buildDay = todayKST();
