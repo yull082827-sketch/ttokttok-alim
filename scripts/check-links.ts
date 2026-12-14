@@ -11,9 +11,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { DATA_DIR } from './data-io.ts';
 import type { Service } from '../src/lib/types.ts';
 
-const TIMEOUT_MS = 6_000;
-const CONCURRENCY = 40; // 서로 다른 기관 사이트가 대부분이라 한 곳에 몰리지 않는다
-const BUDGET_MS = 6 * 60_000; // 전체 6분을 넘기면 남은 건 uncertain 으로
+const TIMEOUT_MS = 12_000;
+const CONCURRENCY = 16; // GitHub 실행 서버에서 40개로 올리면 전부 시간 초과가 났다 (2026-12-15)
+const BUDGET_MS = 7 * 60_000; // 전체 6분을 넘기면 남은 건 uncertain 으로
 const UA = 'Mozilla/5.0 (compatible; ttokttok-link-check/1.0)';
 
 export type LinkResult = { url: string; status: 'ok' | 'broken' | 'uncertain'; code: string; ids: string[]; names: string[] };
