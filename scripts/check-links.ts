@@ -11,8 +11,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { DATA_DIR } from './data-io.ts';
 import type { Service } from '../src/lib/types.ts';
 
-const TIMEOUT_MS = 10_000;
-const CONCURRENCY = 16;
+const TIMEOUT_MS = 6_000;
+const CONCURRENCY = 40; // 서로 다른 기관 사이트가 대부분이라 한 곳에 몰리지 않는다
 const BUDGET_MS = 6 * 60_000; // 전체 6분을 넘기면 남은 건 uncertain 으로
 const UA = 'Mozilla/5.0 (compatible; ttokttok-link-check/1.0)';
 
@@ -84,4 +84,5 @@ if (isMain) {
   console.log(
     `신청 링크 ${out.urls}개 점검 (${out.durationSec}초): 정상 ${out.ok} · 깨짐 ${out.broken}(${out.brokenItems}건) · 판단 보류 ${out.uncertain}(${out.uncertainItems}건)`,
   );
+  process.exit(0); // 응답 없는 서버와의 연결이 남아 프로세스가 1분 넘게 안 끝나는 것을 막는다
 }
