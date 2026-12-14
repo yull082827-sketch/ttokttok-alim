@@ -11,3 +11,6 @@ public/d/
 public/soon.json
 .DS_Store
 **/.DS_Store
+
+# 기획 문서(작성자 이름 포함)는 로컬에만 둔다
+docs/
