@@ -72,6 +72,7 @@ export async function checkLinks(services: Service[]) {
     uncertain: count('uncertain'),
     brokenItems: items('broken'),
     uncertainItems: items('uncertain'),
+    reasons: results.filter((r) => r.status !== 'ok').reduce<Record<string, number>>((m, r) => ((m[r.code] = (m[r.code] ?? 0) + 1), m), {}),
     results: results.filter((r) => r.status !== 'ok').sort((a, b) => a.url.localeCompare(b.url)),
   };
 }
@@ -84,5 +85,6 @@ if (isMain) {
   console.log(
     `신청 링크 ${out.urls}개 점검 (${out.durationSec}초): 정상 ${out.ok} · 깨짐 ${out.broken}(${out.brokenItems}건) · 판단 보류 ${out.uncertain}(${out.uncertainItems}건)`,
   );
+  console.log(`  원인별: ${JSON.stringify(out.reasons)}`);
   process.exit(0); // 응답 없는 서버와의 연결이 남아 프로세스가 1분 넘게 안 끝나는 것을 막는다
 }

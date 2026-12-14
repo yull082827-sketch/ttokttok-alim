@@ -42,6 +42,7 @@ type Links = {
   brokenItems: number;
   uncertainItems: number;
   durationSec: number;
+  reasons?: Record<string, number>;
   results: { url: string; status: string; code: string; ids: string[]; names: string[] }[];
 };
 
@@ -112,6 +113,8 @@ export function renderReport(i: ReportInput): string {
       L.push('');
     }
     L.push(
+      `판단 보류·깨짐 원인별 링크 수: ${Object.entries(i.links.reasons ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '없음'}`,
+      '',
       `판단 보류 ${i.links.uncertain}개는 시간 초과·접속 차단(403)·인증서 오류처럼 GitHub 서버(해외)에서만 막혔을 수 있어 깨짐으로 세지 않았어요.`,
       '',
     );
