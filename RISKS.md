@@ -98,3 +98,10 @@
 | ⚠️ | CSP 가 HTTP 헤더가 아니라 <meta> 로만 적용 (GitHub Pages 는 헤더 설정 불가). frame-ancestors(다른 사이트에 끼워 넣기 차단)는 meta 로 안 됨 | public/_headers 추가: Cloudflare Pages·Netlify 로 옮기면 자동 적용. 테스트로 두 값이 같게 유지 |
 | ⚠️ | index.json 원본 4.2MB (PRD 목표 1MB). 전송은 gzip 517KB | 지원금 9,882건 × 한글 이름·요약이라 원본 1MB 는 사실상 불가. 첫 화면·진행 관리는 더 이상 이 파일을 안 읽음 |
 | ⚠️ | 주요 화면 E2E 자동 테스트 없음 (브라우저 수동 확인만) | PRD 테스트 항목 미충족. Playwright 도입 필요 |
+
+## 8. 첫 배포(하위 경로 /ttokttok-alim/) 후 발견 — 2026-12-15
+
+| 위험 | 상태 | 내용 |
+|---|---|---|
+| 서비스 워커 주소에 `/` 빠짐 → 오프라인 안 됨 | 수정 (2026-12-15) | `Layout.astro`의 `BASE_URL + 'sw.js'`가 `/ttokttok-alimsw.js`(404)가 됨. 루트(`/`) 로컬 점검에서는 안 보이는 종류의 버그라, 배포 후 sw.js 200 확인을 워크플로에 넣음(빌드 결과 확인 단계: 하위 경로 뒤 `/` 누락 주소 검사, sw.js 존재 확인) |
+| GitHub Actions 일부가 Node 20 기반 | 경고 | checkout·setup-node·upload-artifact·deploy-pages v4가 Node 24로 강제 실행 중. 지금은 동작하지만 향후 버전 올림 필요 |

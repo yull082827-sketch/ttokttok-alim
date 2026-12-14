@@ -72,6 +72,13 @@ jobs:
           echo "상세 페이지 ${N}개"
           if [ "$N" -lt 1000 ]; then echo "::error::상세 페이지가 너무 적어요 (${N})"; exit 1; fi
           du -sh dist
+          # 하위 경로 배포에서 '/repo' 뒤에 / 가 빠진 주소(예: /reposw.js)가 없는지
+          if [ -n "$BASE_PATH" ] && [ "$BASE_PATH" != "/" ]; then
+            B="${BASE_PATH%/}"
+            BAD=$(grep -rhoE "${B}[^/\"'\`<>?#) ][A-Za-z0-9._-]*" dist --include='*.js' --include='*.html' | sort -u | head -5 || true)
+            if [ -n "$BAD" ]; then echo "::error::하위 경로 뒤에 / 가 빠진 주소: $BAD"; exit 1; fi
+          fi
+          test -f dist/sw.js
 
       - uses: actions/upload-pages-artifact@v3
         with:
