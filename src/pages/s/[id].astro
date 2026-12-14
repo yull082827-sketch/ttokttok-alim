@@ -1,0 +1,414 @@
+---
+// P4 지원금 상세 (지원금마다 한 페이지씩 미리 만든다)
+import Layout from '../../layouts/Layout.astro';
+import { getData } from '../../lib/data.server.ts';
+import { u, SITE_NAME } from '../../lib/site.ts';
+import { fieldSlug } from '../../lib/fields.ts';
+import type { Service } from '../../lib/types.ts';
+
+export function getStaticPaths() {
+  const all = getData().services;
+  // 이름이 같은 지원금(지자체마다 같은 사업 등)은 제목에 기관명을 붙여 검색 결과에서 구분되게 한다
+  const n = new Map<string, number>();
+  for (const s of all) n.set(s.name, (n.get(s.name) ?? 0) + 1);
+  return all.map((s) => ({ params: { id: s.id }, props: { s, dupName: (n.get(s.name) ?? 0) > 1 } }));
+}
+
+const { s, dupName } = Astro.props as { s: Service; dupName: boolean };
+const pageTitle = dupName ? `${s.name} (${s.agency.name})` : s.name;
+// <script> 안에 넣는 JSON: 데이터에 "</script>"가 섞여도 태그를 탈출하지 못하게 < > & 를 이스케이프
+const safeJson = (v: unknown) => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+const { meta } = getData();
+
+const CODE_LABEL: Record<string, string> = {
+  JA0101: '남성', JA0102: '여성',
+  JA0301: '예비부모·난임', JA0302: '임산부', JA0303: '출산·입양',
+  JA0313: '농업인', JA0314: '어업인', JA0315: '축산업인', JA0316: '임업인',
+  JA0317: '초등학생', JA0318: '중학생', JA0319: '고등학생', JA0320: '대학생·대학원생',
+  JA0326: '근로자·직장인', JA0327: '구직자·실업자', JA0328: '장애인', JA0329: '국가보훈대상자', JA0330: '질병·질환자',
+  JA0401: '다문화가족', JA0402: '북한이탈주민', JA0403: '한부모·조손 가정', JA0404: '1인 가구',
+  JA0411: '다자녀 가구', JA0412: '무주택 세대', JA0413: '신규 전입',
+};
+const condLabels = s.conditions.codes.map((c) => CODE_LABEL[c]).filter(Boolean);
+const age =
+  s.conditions.ageMin != null || s.conditions.ageMax != null
+    ? `${s.conditions.ageMin != null ? `만 ${s.conditions.ageMin}세` : ''} ~ ${s.conditions.ageMax != null ? `만 ${s.conditions.ageMax}세` : ''}`.trim()
+    : '';
+const applyHref = s.applyUrl || s.detailUrl;
+const desc = `${s.name}: ${s.summary && s.summary !== s.name ? s.summary + ' · ' : ''}${s.agency.name} · 신청기한: ${s.deadlineRaw || '확인 필요'}`
+  .replace(/\s+/g, ' ')
+  .slice(0, 160);
+const sections: Array<[string, string]> = [
+  ['지원 내용', s.content],
+  ['지원 대상', s.target],
+  ['선정 기준', s.criteria],
+  ['신청 방법', s.howToApply],
+];
+// [제목, 목록, 내가 챙길 서류인지(체크리스트에 넣을지)]
+const docs: Array<[string, string[], boolean]> = [
+  ['구비 서류', s.documents, true],
+  ['내가 동의하면 담당자가 확인하는 서류 (행정정보 공동이용)', s.documentsSelf, false],
+  ['담당 공무원이 확인하는 서류 (직접 안 내도 돼요)', s.documentsOfficial, false],
+];
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'GovernmentService',
+  name: s.name,
+  description: s.summary,
+  serviceType: s.field,
+  provider: { '@type': 'GovernmentOrganization', name: s.agency.name },
+  url: new URL(Astro.url.pathname, Astro.site).toString(),
+};
+---
+
+<Layout title={pageTitle} description={desc} active="list">
+  <script slot="head" type="application/ld+json" set:html={safeJson(ld)} />
+  <nav class="crumbs small" aria-label="위치">
+    <a href={u('/list/')}>지원금 찾기</a> <span aria-hidden="true">›</span>
+    <a href={u(`/list/?field=${encodeURIComponent(s.field)}`)}>{s.field}</a>
+  </nav>
+
+  <article
+    data-detail
+    data-id={s.id}
+    data-name={s.name}
+    data-agency={s.agency.name}
+    data-kind={s.deadline.kind}
+    data-end={s.deadline.end ?? ''}
+    data-summary={s.summary}
+    data-how={s.howToApply}
+    data-self-docs={s.documentsSelf.length}
+  >
+    <header class="head">
+      <div class="tags" data-tags>
+        <span class="tag" data-dday>{s.deadline.kind === 'always' ? '상시' : s.deadline.kind === 'budget' ? '예산 소진 시' : s.deadline.kind === 'unknown' ? '기한 확인 필요' : `마감 ${s.deadline.end}`}</span>
+        {s.supportType && <span class="tag">{s.supportType}</span>}
+        <span class={`tag fld f-${fieldSlug(s.field)}`}>{s.field}</span>
+        <span class="tag tag-new" data-new={s.createdAt} hidden>NEW</span>
+      </div>
+      <h1>{s.name}</h1>
+      <p class="muted agency">{s.agency.name}{s.agency.dept && ` · ${s.agency.dept}`}</p>
+      {s.summary && <p class="lead">{s.summary}</p>}
+    </header>
+
+    <div class="actions">
+      <button type="button" class="btn" data-save={s.id} data-name={s.name} data-agency={s.agency.name} data-kind={s.deadline.kind} data-end={s.deadline.end ?? ''} aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
+        <span data-save-label>찜하기</span>
+      </button>
+      {
+        s.deadline.kind === 'range' && s.deadline.end ? (
+          <button type="button" class="btn" data-ics>
+            캘린더에 추가
+          </button>
+        ) : (
+          <span class="no-date small muted">마감일이 정해져 있지 않아 캘린더 일정이 없어요</span>
+        )
+      }
+      <button type="button" class="btn" data-share>공유</button>
+      {
+        applyHref && (
+          <a class="btn btn-primary apply" href={applyHref} target="_blank" rel="noopener noreferrer">
+            공식 사이트에서 신청
+            <span class="sr-only">(새 창)</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          </a>
+        )
+      }
+    </div>
+
+    <section class="progress card" data-progress hidden aria-live="polite">
+      <div class="progress-head">
+        <strong>내 진행</strong>
+        <a class="small" href={u('/saved/')}>내 진행 관리에서 보기</a>
+      </div>
+      <ol class="mini-steps" data-mini></ol>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" data-next hidden></button>
+      </div>
+    </section>
+
+    <p class="notice small">
+      대상일 가능성이 있어요. <strong>최종 자격과 기한은 신청처에서 확인하세요.</strong>
+    </p>
+
+    <section class="block">
+      <h2>신청 기한</h2>
+      <p class="pre">{s.deadlineRaw || '원문에 기한이 없어요. 문의처로 확인하세요.'}</p>
+      {s.deadline.kind === 'unknown' && s.deadlineRaw && <p class="hint">기한 문장을 날짜로 바꿀 수 없어 원문 그대로 보여드려요.</p>}
+    </section>
+
+    {
+      (age || condLabels.length > 0 || s.conditions.hasIncome) && (
+        <section class="block">
+          <h2>데이터에 적힌 대상 조건</h2>
+          <ul class="cond">
+            {age && <li>나이: {age}</li>}
+            {condLabels.length > 0 && <li>대상: {condLabels.join(', ')}</li>}
+            {s.conditions.hasIncome && <li>소득 기준 있음 (자세한 기준은 선정 기준과 신청처에서 확인)</li>}
+          </ul>
+        </section>
+      )
+    }
+
+    {
+      sections.map(([h, body]) =>
+        body ? (
+          <section class="block">
+            <h2>{h}</h2>
+            <p class="pre">{body}</p>
+          </section>
+        ) : null,
+      )
+    }
+
+    {
+      docs.map(([h, list, mine]) =>
+        list.length ? (
+          <section class="block">
+            <h2>{h}</h2>
+            <ul>
+              {list.map((d) => (
+                <li data-doc={mine ? 'mine' : 'official'}>{d}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null,
+      )
+    }
+
+    <section class="block">
+      <h2>접수·문의</h2>
+      <dl class="info">
+        {s.receiver && (<><dt>접수 기관</dt><dd>{s.receiver}</dd></>)}
+        {s.contact && (<><dt>문의처</dt><dd class="pre">{s.contact}</dd></>)}
+        <dt>소관 기관</dt><dd>{s.agency.name}{s.agency.dept && ` ${s.agency.dept}`}</dd>
+        {s.detailUrl && (<><dt>원문 보기</dt><dd><a href={s.detailUrl} target="_blank" rel="noopener noreferrer">정부24 서비스 상세 <span class="sr-only">(새 창)</span></a></dd></>)}
+      </dl>
+    </section>
+
+    {
+      s.laws.length > 0 && (
+        <details class="block">
+          <summary>근거 법령</summary>
+          <ul>{s.laws.map((l) => <li>{l}</li>)}</ul>
+        </details>
+      )
+    }
+
+    <p class="small muted updated">
+      데이터 갱신일 <time datetime={meta.dataDate}>{meta.dataDate}</time>{s.updatedAt && ` · 원문 수정일 ${s.updatedAt}`} · 서비스ID {s.id}
+    </p>
+  </article>
+<script>
+  import { wireSaveButtons, downloadIcs, toast, detailUrl, isNew, today } from '../../lib/client.ts';
+  import { isSaved, getSaved, setStatus, nextStatus, seedTodos, STATUS_LABEL, STATUS_ORDER, NEXT_BUTTON, CONSENT_TODO } from '../../lib/store.ts';
+  import { daysLeft, deadlineLabel } from '../../lib/deadline.ts';
+
+  const el = document.querySelector<HTMLElement>('[data-detail]')!;
+  const d = el.dataset;
+  const t = today();
+
+  // D-day 는 빌드 날짜가 아니라 보는 날 기준으로 다시 계산
+  const dd = el.querySelector<HTMLElement>('[data-dday]')!;
+  if (d.kind === 'range' && d.end) {
+    const n = daysLeft(d.end, t);
+    dd.textContent = n < 0 ? `마감됨 (${d.end})` : `${deadlineLabel('range', d.end, t)} · ${d.end} 마감`;
+    dd.className = n < 0 ? 'tag tag-closed' : n <= 7 ? 'tag tag-soon' : 'tag tag-d';
+    if (n < 0) {
+      const ics = el.querySelector<HTMLButtonElement>('[data-ics]');
+      if (ics) ics.disabled = true;
+    }
+  }
+  const nw = el.querySelector<HTMLElement>('[data-new]');
+  if (nw && isNew(nw.dataset.new ?? '', t)) nw.hidden = false;
+
+  // 찜 상태
+  const saveBtn = el.querySelector<HTMLButtonElement>('[data-save]')!;
+  const on = isSaved(d.id!);
+  saveBtn.setAttribute('aria-pressed', String(on));
+  saveBtn.querySelector('[data-save-label]')!.textContent = on ? '찜함' : '찜하기';
+  wireSaveButtons();
+
+  // 찜했으면 진행 단계와 다음 버튼을 보여준다
+  const panel = el.querySelector<HTMLElement>('[data-progress]')!;
+  const nextBtn = panel.querySelector<HTMLButtonElement>('[data-next]')!;
+  const docs = [...el.querySelectorAll<HTMLElement>('[data-doc="mine"]')].map((x) => x.textContent!.trim()).filter(Boolean);
+  if (d.selfDocs && +d.selfDocs > 0) docs.push(CONSENT_TODO(+d.selfDocs));
+  function paintProgress() {
+    const s = getSaved()[d.id!];
+    panel.hidden = !s;
+    if (!s) return;
+    const cur = STATUS_ORDER.indexOf(s.status);
+    panel.querySelector('[data-mini]')!.innerHTML = STATUS_ORDER.map(
+      (k, i) =>
+        `<li class="${i < cur ? 'done' : i === cur ? 'now' : ''}"${i === cur ? ' aria-current="step"' : ''}>${STATUS_LABEL[k]}${
+          s.dates[k] ? ` <span class="small muted">${s.dates[k]!.slice(5).replace('-', '.')}</span>` : ''
+        }</li>`,
+    ).join('');
+    const n = nextStatus(s.status);
+    nextBtn.hidden = !n;
+    nextBtn.textContent = NEXT_BUTTON[s.status];
+  }
+  nextBtn.addEventListener('click', () => {
+    const s = getSaved()[d.id!];
+    const n = s && nextStatus(s.status);
+    if (!n) return;
+    setStatus(d.id!, n);
+    if (n === 'docs') seedTodos(d.id!, docs);
+    toast(n === 'docs' ? `구비서류 ${docs.length}개로 체크리스트를 만들었어요.` : `"${STATUS_LABEL[n]}"(으)로 바꿨어요.`);
+  });
+  paintProgress();
+  window.addEventListener('jm:change', paintProgress);
+
+  el.querySelector('[data-ics]')?.addEventListener('click', () => {
+    downloadIcs([{ id: d.id!, name: d.name!, end: d.end!, summary: d.summary, howToApply: d.how, url: detailUrl(d.id!) }], `마감-${d.id}.ics`);
+    toast('캘린더 파일을 내려받았어요. 열면 캘린더에 추가돼요.');
+  });
+
+  el.querySelector('[data-share]')!.addEventListener('click', async () => {
+    const when = d.kind === 'range' && d.end ? `${d.end} 마감` : deadlineLabel(d.kind!, d.end, t);
+    const text = `${d.name} (${when})`;
+    const url = detailUrl(d.id!);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: d.name, text, url });
+        return;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      toast('링크를 복사했어요.');
+    } catch {
+      prompt('아래 내용을 복사하세요', `${text} ${url}`);
+    }
+  });
+</script>
+</Layout>
+
+<style>
+  .crumbs {
+    margin-bottom: 12px;
+    color: var(--text-3);
+  }
+  .crumbs a {
+    color: var(--text-2);
+  }
+  .head h1 {
+    margin: 10px 0 4px;
+    font-size: clamp(1.4rem, 4.5vw, 1.75rem);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .agency {
+    margin: 0 0 10px;
+  }
+  .lead {
+    font-size: 1.05rem;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 20px 0 16px;
+    align-items: center;
+  }
+  .apply {
+    flex: 1 1 100%;
+  }
+  .no-date {
+    padding: 0 4px;
+  }
+  @media (min-width: 560px) {
+    .apply {
+      flex: 0 1 auto;
+      margin-left: auto;
+    }
+  }
+  .block {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin-top: 12px;
+  }
+  .block h2 {
+    font-size: 1rem;
+    color: var(--text-2);
+    margin-bottom: 6px;
+  }
+  .block p:last-child,
+  .block ul:last-child {
+    margin-bottom: 0;
+  }
+  .block ul {
+    padding-left: 1.2em;
+    margin: 0;
+  }
+  .pre {
+    white-space: pre-line;
+  }
+  details summary {
+    cursor: pointer;
+    font-weight: 600;
+    min-height: 32px;
+  }
+  .info {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 16px;
+    margin: 0;
+  }
+  .info dt {
+    color: var(--text-2);
+  }
+  .info dd {
+    margin: 0;
+  }
+  .updated {
+    margin-top: 20px;
+  }
+  .progress {
+    margin: 0 0 14px;
+    display: grid;
+    gap: 10px;
+    border-color: var(--accent);
+  }
+  .progress-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .mini-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mini-steps :global(li) {
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line);
+    font-size: 0.88rem;
+    color: var(--text-3);
+  }
+  .mini-steps :global(li.done) {
+    color: var(--text-2);
+  }
+  .mini-steps :global(li.done)::before {
+    content: '✓ ';
+  }
+  .mini-steps :global(li.now) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-weight: 700;
+  }
+</style>

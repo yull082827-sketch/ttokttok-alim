@@ -1,0 +1,109 @@
+# 매일 04:00 KST(19:00 UTC) 수집 → 검증 → 빌드 → GitHub Pages 배포
+#
+# 처음 한 번 설정 (저장소 Settings):
+#   Secrets and variables → Actions
+#     Secrets:   DATA_GO_KR_KEY  공공데이터포털 일반 인증키(Decoding)
+#     Variables: SITE_URL        예: https://아이디.github.io  (커스텀 도메인이면 https://도메인)
+#                BASE_PATH       예: /저장소이름  (커스텀 도메인이면 비워 둠)
+#   Pages → Source: GitHub Actions
+#
+# 실패하면: 배포를 하지 않으므로 어제 사이트가 그대로 남고, "자동 수집·배포 실패" 이슈가 열린다.
+# 주의: GitHub 는 공개 저장소에 60일간 커밋이 없으면 예약 실행을 끈다(미리 메일로 알림). 그 전에 커밋하거나 Actions 탭에서 다시 켠다.
+name: daily
+
+on:
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+      BASE_PATH: ${{ vars.BASE_PATH }}
+      CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+      HAS_KEY: ${{ secrets.DATA_GO_KR_KEY != '' }}
+    steps:
+      - name: 설정 확인
+        run: |
+          if [ -z "$SITE_URL" ]; then echo "::error::저장소 Variables 에 SITE_URL 이 없어요. 링크·캘린더 주소가 example.com 으로 나갑니다."; exit 1; fi
+          if [ "$HAS_KEY" != "true" ]; then echo "::error::저장소 Secrets 에 DATA_GO_KR_KEY 가 없어요."; exit 1; fi
+          if [ -z "$CONTACT_EMAIL" ]; then echo "::warning::저장소 Variables 에 CONTACT_EMAIL 이 없어요. 안내 페이지의 오류 신고 메일 버튼이 숨겨집니다."; fi
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      # 어제 배포본의 건수 (30% 넘게 줄면 수집 단계가 멈춘다). 첫 배포 땐 0.
+      - name: 이전 건수 확인
+        run: |
+          PREV=$(curl -fsS --max-time 20 "${SITE_URL%/}${BASE_PATH%/}/meta.json" 2>/dev/null \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const m=JSON.parse(s);console.log(m.source==='api'?m.count:0)}catch{console.log(0)}})" || echo 0)
+          echo "PREV_COUNT=${PREV:-0}" >> "$GITHUB_ENV"
+          echo "이전 건수: ${PREV:-0}"
+
+      - name: 공공데이터 수집·검증
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/fetch.ts
+
+      - run: npm run build
+
+      - name: 빌드 결과 확인
+        run: |
+          test -f dist/index.html
+          test -f dist/index.json
+          N=$(ls dist/s | wc -l)
+          echo "상세 페이지 ${N}개"
+          if [ "$N" -lt 1000 ]; then echo "::error::상세 페이지가 너무 적어요 (${N})"; exit 1; fi
+          du -sh dist
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  # 실패를 놓치지 않게 이슈로 알린다 (같은 제목 이슈가 열려 있으면 댓글만 단다)
+  notify-failure:
+    needs: [build, deploy]
+    if: failure() && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="자동 수집·배포 실패"
+          NUM=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "$TITLE in:title" --json number -q '.[0].number')
+          BODY="$(date -u +%F) 실행 실패. 사이트는 이전 데이터로 유지 중이에요. 로그: $RUN_URL"
+          if [ -n "$NUM" ]; then gh issue comment "$NUM" -R "$GITHUB_REPOSITORY" -b "$BODY"; else gh issue create -R "$GITHUB_REPOSITORY" -t "$TITLE" -b "$BODY"; fi

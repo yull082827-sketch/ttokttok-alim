@@ -1,0 +1,27 @@
+{
+  "name": "jiwon-magam-note",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "node --env-file-if-exists=.env scripts/fetch.ts",
+    "sample": "node scripts/fetch.ts --sample",
+    "renormalize": "node scripts/fetch.ts --from-cache",
+    "calendar": "node scripts/calendar.ts",
+    "prepare-data": "node --env-file-if-exists=.env scripts/fetch.ts && node scripts/calendar.ts",
+    "dev": "astro dev",
+    "build": "node scripts/ensure-data.ts && node scripts/calendar.ts && astro build",
+    "preview": "astro preview",
+    "test": "node --test tests/*.test.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "astro": "^7.5.1",
+    "typescript": "^7.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}

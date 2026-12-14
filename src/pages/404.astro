@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { u } from '../lib/site.ts';
+---
+
+<Layout title="페이지를 찾을 수 없어요" noindex>
+  <div class="empty">
+    <h1>페이지를 찾을 수 없어요</h1>
+    <p class="muted">지원금이 종료되어 목록에서 빠졌거나 주소가 바뀌었을 수 있어요.</p>
+    <div class="btn-row" style="justify-content:center">
+      <a class="btn btn-primary" href={u('/list/')}>지원금 찾기</a>
+      <a class="btn" href={u('/saved/')}>내 찜</a>
+    </div>
+  </div>
+</Layout>

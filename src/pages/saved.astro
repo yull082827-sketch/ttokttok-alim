@@ -1,0 +1,688 @@
+---
+// P5 내 진행 관리 (찜 → 서류 준비 → 신청 완료 → 지급 완료)
+import Layout from '../layouts/Layout.astro';
+import { u } from '../lib/site.ts';
+---
+
+<Layout title="내 진행 관리" active="saved" noindex>
+  <h1>내 진행 관리</h1>
+  <p class="muted">찜한 지원금을 신청까지 챙겨요. 단계와 서류 체크는 이 기기에만 저장돼요.</p>
+
+  <div class="board" role="group" aria-label="단계별로 보기" data-board></div>
+  <p class="notice notice-warn small" data-backup-due hidden>
+    찜이 쌓였는데 한 달 넘게 백업하지 않았어요. 브라우저 기록을 지우면 진행 상황이 사라지니 <a href="#backup">파일로 백업</a>해 두세요.
+  </p>
+  <p class="notice notice-warn small" data-storage-error hidden>저장하지 못했어요. 브라우저의 개인정보 보호 모드나 저장 공간을 확인해 주세요.</p>
+
+  <ul class="list items" data-list aria-live="polite"></ul>
+
+  <section class="section card" id="backup" aria-labelledby="backup-h" hidden>
+    <h2 id="backup-h">백업·다른 기기로 옮기기</h2>
+    <p class="small muted">내 조건, 찜, 단계, 체크리스트, 메모를 파일 하나로 저장하고 다른 휴대폰·컴퓨터에서 불러올 수 있어요.</p>
+    <div class="btn-row">
+      <button type="button" class="btn" data-export>파일로 내보내기</button>
+      <label class="btn">
+        파일 불러오기
+        <input type="file" accept="application/json,.json" class="sr-only" data-import />
+      </label>
+    </div>
+    <p class="small muted extra">
+      마감일이 있는 찜은 <button type="button" class="linkish" data-ics-all>캘린더 파일로 한꺼번에 내보낼</button> 수 있어요. <a href={u('/calendar/')}>마감 알림 안내</a>
+    </p>
+  </section>
+
+  <template id="empty">
+    <li class="card empty">
+      <p><strong>아직 찜한 지원금이 없어요.</strong></p>
+      <p class="small">마음에 드는 지원금을 찜하면 여기서 서류 준비부터 신청 완료까지 단계별로 챙길 수 있어요.</p>
+      <a class="btn btn-primary" href={u('/list/')}>지원금 찾아보기</a>
+    </li>
+  </template>
+<script>
+  import {
+    getSaved,
+    setStatus,
+    nextStatus,
+    updateSaved,
+    removeSaved,
+    seedTodos,
+    addTodo,
+    toggleTodo,
+    removeTodo,
+    exportJson,
+    importJson,
+    backupDue,
+    STATUS_LABEL,
+    STATUS_ORDER,
+    NEXT_ACTION,
+    NEXT_BUTTON,
+    type SaveStatus,
+    type SavedItem,
+  } from '../lib/store.ts';
+  import { esc, u, today, toast, downloadIcs, detailUrl, deadlineTag } from '../lib/client.ts';
+  import { daysLeft } from '../lib/deadline.ts';
+
+  interface Extra {
+    docs: string[];
+    how: string;
+    apply: string;
+    receiver: string;
+    contact: string;
+    dk?: string;
+    de?: string;
+  }
+
+  const boardEl = document.querySelector<HTMLElement>('[data-board]')!;
+  const listEl = document.querySelector<HTMLUListElement>('[data-list]')!;
+  const t = today();
+  type Filter = SaveStatus | 'active' | 'all';
+  let filter: Filter = (new URLSearchParams(location.search).get('tab') as Filter) || 'all';
+
+  // 최신 마감일은 지원금별 작은 파일(/d/{id}.json)에서 받는다. 전체 목록(수 MB)을 읽으면 휴대폰에서 화면이 멈춘다.
+  // 파일이 404 면 그 지원금이 데이터에서 빠진 것(종료·삭제)으로 본다.
+  const gone = new Set<string>();
+
+  // 지원금별 서류·신청처 (찜한 것만 불러온다)
+  const extra: Record<string, Extra | null> = {};
+  const loading = new Set<string>();
+  function loadExtra(id: string) {
+    if (id in extra || loading.has(id)) return;
+    loading.add(id);
+    fetch(u(`/d/${encodeURIComponent(id)}.json`))
+      .then((r) => {
+        if (r.status === 404) gone.add(id);
+        return r.ok ? r.json() : null;
+      })
+      .catch(() => null)
+      .then((d: Extra | null) => {
+        extra[id] = d;
+        loading.delete(id);
+        const s = getSaved()[id];
+        // 서류 준비 단계인데 체크리스트를 아직 안 채웠으면 구비서류로 채운다
+        if (d && s && s.status !== 'interest' && !s.todosSeeded) seedTodos(id, d.docs);
+        else render();
+      });
+  }
+
+  function current(s: SavedItem) {
+    const l = extra[s.id];
+    return l?.dk ? { kind: l.dk, end: l.de, gone: false } : { kind: s.kind, end: s.end, gone: gone.has(s.id) };
+  }
+
+  function urgency(s: SavedItem): string {
+    const order = { docs: 0, interest: 1, applied: 2, paid: 3 }[s.status];
+    const c = current(s);
+    const closed = c.kind === 'range' && c.end && daysLeft(c.end, t) < 0;
+    const d = c.kind === 'range' && c.end && !closed ? c.end : '9999';
+    // 진행 중 → 마감 가까운 순 → 최근 찜한 순. 마감 지난 "관심"은 뒤로.
+    return `${closed && s.status === 'interest' ? 5 : order}-${d}-${9999999999999 - Date.parse(s.savedAt)}`;
+  }
+
+  function stepper(s: SavedItem) {
+    const cur = STATUS_ORDER.indexOf(s.status);
+    return `<ol class="steps" aria-label="진행 단계">${STATUS_ORDER.map((k, i) => {
+      const state = i < cur ? 'done' : i === cur ? 'now' : 'todo';
+      const date = s.dates[k] ? `<span class="step-date">${esc(s.dates[k]!.slice(5).replace('-', '.'))}</span>` : '';
+      return `<li class="step ${state}">
+        <button type="button" data-set="${k}" ${i === cur ? 'aria-current="step"' : ''} aria-label="${STATUS_LABEL[k]}${
+          state === 'done' ? ' (완료)' : state === 'now' ? ' (현재 단계)' : ''
+        }${i !== cur ? ', 이 단계로 바꾸기' : ''}">
+          <span class="dot" aria-hidden="true">${state === 'done' ? '✓' : i + 1}</span>
+          <span class="step-label">${STATUS_LABEL[k]}</span>${date}
+        </button>
+      </li>`;
+    }).join('')}</ol>`;
+  }
+
+  function checklist(s: SavedItem) {
+    const done = s.todos.filter((x) => x.done).length;
+    const total = s.todos.length;
+    const open = s.status === 'docs' ? 'open' : '';
+    const ex = extra[s.id];
+    const waiting = s.status !== 'interest' && !s.todosSeeded && ex === undefined;
+    const items = s.todos
+      .map(
+        (x) => `<li class="todo${x.done ? ' is-done' : ''}">
+          <label><input type="checkbox" data-todo="${esc(x.id)}" data-focus="todo-${esc(s.id)}-${esc(x.id)}" ${x.done ? 'checked' : ''} />
+          <span>${esc(x.text)}</span></label>
+          ${x.custom ? `<button type="button" class="x" data-del-todo="${esc(x.id)}" aria-label="${esc(x.text)} 삭제">×</button>` : ''}
+        </li>`,
+      )
+      .join('');
+    return `<details class="check" ${open}>
+      <summary>서류·할 일 <span class="prog">${total ? `${done}/${total}` : ''}</span>
+        ${total ? `<span class="bar" aria-hidden="true"><span style="width:${Math.round((done / total) * 100)}%"></span></span>` : ''}
+      </summary>
+      ${waiting ? '<p class="small muted">구비서류를 불러오는 중…</p>' : ''}
+      ${
+        !total && !waiting
+          ? `<p class="small muted">${
+              s.status === 'interest' ? '"서류 준비 시작"을 누르면 이 지원금의 구비서류로 체크리스트를 만들어 드려요.' : '데이터에 구비서류가 없어요. 필요한 서류를 직접 적어 두세요.'
+            }</p>`
+          : ''
+      }
+      <ul class="todos">${items}</ul>
+      <form class="add" data-add>
+        <label class="sr-only" for="add-${esc(s.id)}">할 일 추가</label>
+        <input class="input" id="add-${esc(s.id)}" data-focus="add-${esc(s.id)}" maxlength="300" placeholder="할 일 추가 (예: 주민센터 방문)" autocomplete="off" />
+        <button class="btn" type="submit">추가</button>
+      </form>
+      <p class="hint">서류 목록은 공공데이터 원문에서 가져와요. 최종 목록은 신청처 공고를 확인하세요.</p>
+    </details>`;
+  }
+
+  function card(s: SavedItem) {
+    const c = current(s);
+    const ex = extra[s.id];
+    const href = u(`/s/${encodeURIComponent(s.id)}/`);
+    const nxt = nextStatus(s.status);
+    const closed = c.kind === 'range' && c.end && daysLeft(c.end, t) < 0;
+    const canIcs = c.kind === 'range' && c.end && !closed;
+    const docsLeft = s.todos.filter((x) => !x.done).length;
+    let action = NEXT_ACTION[s.status];
+    if (s.status === 'docs' && s.todos.length) action = docsLeft ? `서류·할 일 ${docsLeft}개가 남았어요` : '준비 끝! 공식 사이트에서 신청하세요';
+    if (s.status === 'applied' && s.dates.applied) action = `${s.dates.applied}에 신청했어요. 지급되면 "지급 완료"로 바꾸세요`;
+    if (closed && (s.status === 'interest' || s.status === 'docs')) action = '이번 신청 기간은 지났어요. 다음 공고를 기다리거나 찜을 정리하세요';
+
+    const applyLink =
+      ex?.apply && (s.status === 'docs' || s.status === 'interest')
+        ? `<a class="btn${s.status === 'docs' && !docsLeft ? ' btn-primary' : ''}" href="${esc(ex.apply)}" target="_blank" rel="noopener noreferrer">공식 사이트에서 신청<span class="sr-only">(새 창)</span></a>`
+        : '';
+
+    return `<li class="card item status-${s.status}" data-id="${esc(s.id)}">
+      <div class="item-top">
+        <div>
+          <h2 class="svc-title"><a class="plain" href="${href}">${esc(s.name)}</a></h2>
+          <div class="svc-meta">${esc(s.agency)}</div>
+        </div>
+        <div class="svc-tags">${deadlineTag(c.kind, c.end, t)}</div>
+      </div>
+      ${c.gone ? '<p class="notice notice-warn small">최신 데이터에서 이 지원금이 사라졌어요. 종료됐을 수 있으니 신청처에서 확인하세요.</p>' : ''}
+      ${stepper(s)}
+      <p class="next"><strong>다음 할 일</strong> ${esc(action)}</p>
+      <div class="btn-row">
+        ${nxt ? `<button type="button" class="btn ${s.status === 'docs' && docsLeft ? '' : 'btn-primary'}" data-next>${NEXT_BUTTON[s.status]}</button>` : ''}
+        ${applyLink}
+      </div>
+      ${ex && (ex.receiver || ex.contact) && s.status !== 'paid' ? `<p class="small muted where">${ex.receiver ? `접수: ${esc(ex.receiver)}` : ''}${ex.receiver && ex.contact ? ' · ' : ''}${ex.contact ? `문의: ${esc(ex.contact)}` : ''}</p>` : ''}
+      ${checklist(s)}
+      <details class="memo-box" ${s.memo ? 'open' : ''}>
+        <summary>메모</summary>
+        <label class="sr-only" for="memo-${esc(s.id)}">메모</label>
+        <textarea class="input memo" id="memo-${esc(s.id)}" data-memo rows="2" maxlength="2000" placeholder="예: 3/10 주민센터 방문, 받은 금액, 다음 신청 시기">${esc(s.memo)}</textarea>
+      </details>
+      <div class="item-foot">
+        ${canIcs ? '<button type="button" class="btn btn-ghost" data-ics>마감일 캘린더에 추가</button>' : ''}
+        <button type="button" class="btn btn-ghost" data-remove>찜 해제</button>
+      </div>
+    </li>`;
+  }
+
+  function renderBoard(all: SavedItem[]) {
+    const n = (k: SaveStatus) => all.filter((s) => s.status === k).length;
+    const active = n('interest') + n('docs');
+    const tabs: Array<[Filter, string, number]> = [
+      ['all', '전체', all.length],
+      ['active', '진행 중', active],
+      ...STATUS_ORDER.map((k) => [k, STATUS_LABEL[k], n(k)] as [Filter, string, number]),
+    ];
+    boardEl.innerHTML = tabs
+      .map(
+        ([k, l, c]) =>
+          `<button type="button" class="board-cell${k === 'active' || k === 'all' ? ' wide' : ''}" data-filter="${k}" aria-pressed="${filter === k}">
+            <span class="num">${c}</span><span class="sr-only">개 </span><span class="lbl">${l}</span></button>`,
+      )
+      .join('');
+  }
+
+  function render() {
+    // 다시 그려도 포커스가 있던 자리를 지킨다
+    const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.focus;
+
+    const all = Object.values(getSaved());
+    renderBoard(all);
+    document.querySelector<HTMLElement>('[data-backup-due]')!.hidden = !backupDue();
+
+    const rows = all
+      .filter((s) => filter === 'all' || (filter === 'active' ? s.status === 'interest' || s.status === 'docs' : s.status === filter))
+      .sort((a, b) => urgency(a).localeCompare(urgency(b)));
+
+    if (!all.length) {
+      listEl.innerHTML = (document.getElementById('empty') as HTMLTemplateElement).innerHTML;
+    } else if (!rows.length) {
+      listEl.innerHTML = `<li class="card empty">${filter === 'active' ? '진행 중인 지원금이 없어요. 모두 신청했거나 정리했어요.' : '이 단계의 지원금이 없어요.'}</li>`;
+    } else {
+      listEl.innerHTML = rows.map(card).join('');
+      for (const s of rows) loadExtra(s.id);
+    }
+
+    if (focusKey) document.querySelector<HTMLElement>(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus();
+  }
+
+  // ── 이벤트 ─────────────────────────────────────────────
+  boardEl.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-filter]');
+    if (!b) return;
+    filter = b.dataset.filter as Filter;
+    history.replaceState(null, '', filter === 'all' ? location.pathname : `?tab=${filter}`);
+    render();
+  });
+
+  function moveTo(id: string, k: SaveStatus) {
+    setStatus(id, k);
+    const s = getSaved()[id];
+    if (s && k !== 'interest' && !s.todosSeeded && extra[id]) seedTodos(id, extra[id]!.docs);
+    toast(`"${STATUS_LABEL[k]}" 단계로 바꿨어요.`);
+  }
+
+  listEl.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const li = target.closest<HTMLElement>('[data-id]');
+    if (!li) return;
+    const id = li.dataset.id!;
+    const s = getSaved()[id];
+    if (!s) return;
+
+    const setBtn = target.closest<HTMLElement>('[data-set]');
+    if (setBtn) {
+      const k = setBtn.dataset.set as SaveStatus;
+      if (k !== s.status) moveTo(id, k);
+      return;
+    }
+    if (target.closest('[data-next]')) {
+      const n = nextStatus(s.status);
+      if (n) moveTo(id, n);
+      return;
+    }
+    const del = target.closest<HTMLElement>('[data-del-todo]');
+    if (del) {
+      removeTodo(id, del.dataset.delTodo!);
+      return;
+    }
+    if (target.closest('[data-remove]')) {
+      const hasWork = s.todos.some((x) => x.done) || s.memo || s.status !== 'interest';
+      if (hasWork && !confirm(`"${s.name}" 찜을 해제하면 단계·체크리스트·메모도 함께 지워져요. 해제할까요?`)) return;
+      removeSaved(id);
+      toast('찜을 해제했어요.');
+      return;
+    }
+    if (target.closest('[data-ics]')) {
+      const c = current(s);
+      downloadIcs([{ id: s.id, name: s.name, end: c.end!, url: detailUrl(s.id) }], `마감-${s.id}.ics`);
+      toast('캘린더 파일을 내려받았어요.');
+    }
+  });
+
+  listEl.addEventListener('change', (e) => {
+    const cb = (e.target as HTMLElement).closest<HTMLInputElement>('[data-todo]');
+    if (!cb) return;
+    const id = cb.closest<HTMLElement>('[data-id]')!.dataset.id!;
+    toggleTodo(id, cb.dataset.todo!);
+    const s = getSaved()[id];
+    if (s && s.status === 'docs' && s.todos.length && s.todos.every((x) => x.done)) toast('서류 준비 끝! 공식 사이트에서 신청하세요.');
+  });
+
+  listEl.addEventListener('submit', (e) => {
+    const form = (e.target as HTMLElement).closest<HTMLFormElement>('[data-add]');
+    if (!form) return;
+    e.preventDefault();
+    const input = form.querySelector('input')!;
+    const id = form.closest<HTMLElement>('[data-id]')!.dataset.id!;
+    if (!input.value.trim()) return;
+    addTodo(id, input.value);
+  });
+
+  let memoTimer: ReturnType<typeof setTimeout>;
+  listEl.addEventListener('input', (e) => {
+    const ta = (e.target as HTMLElement).closest<HTMLTextAreaElement>('[data-memo]');
+    if (!ta) return;
+    const id = ta.closest<HTMLElement>('[data-id]')!.dataset.id!;
+    clearTimeout(memoTimer);
+    // 메모는 다시 그리지 않는다 (입력 중 커서가 튀지 않게)
+    memoTimer = setTimeout(() => {
+      skipNextRender = true;
+      updateSaved(id, { memo: ta.value.slice(0, 2000) });
+    }, 400);
+  });
+
+  // 저장이 바뀌면 다시 그린다 (다른 탭에서 바꾼 것도 반영)
+  let skipNextRender = false;
+  window.addEventListener('jm:change', () => {
+    if (skipNextRender) {
+      skipNextRender = false;
+      return;
+    }
+    render();
+  });
+  window.addEventListener('storage', () => render());
+  window.addEventListener('jm:storage-error', () => {
+    document.querySelector<HTMLElement>('[data-storage-error]')!.hidden = false;
+  });
+
+  document.querySelector('[data-ics-all]')!.addEventListener('click', () => {
+    const ev = Object.values(getSaved())
+      .map((s) => ({ s, c: current(s) }))
+      .filter(({ s, c }) => c.kind === 'range' && c.end && daysLeft(c.end, t) >= 0 && (s.status === 'interest' || s.status === 'docs'))
+      .map(({ s, c }) => ({ id: s.id, name: s.name, end: c.end!, url: detailUrl(s.id) }));
+    if (!ev.length) return toast('마감일이 있는 진행 중 찜이 없어요.');
+    downloadIcs(ev, '내-찜-마감.ics', '내 지원금 마감');
+    toast(`마감 일정 ${ev.length}개를 캘린더 파일로 내려받았어요.`);
+  });
+
+  document.querySelector('[data-export]')!.addEventListener('click', () => {
+    const blob = new Blob([exportJson()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `지원금-진행-백업-${t}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    render();
+  });
+
+  document.querySelector<HTMLInputElement>('[data-import]')!.addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    if (!f) return;
+    try {
+      if (f.size > 2_000_000) throw new Error('파일이 너무 커요.');
+      const r = importJson(await f.text());
+      toast(`찜 ${r.saved}개와 내 조건을 불러왔어요.`);
+    } catch (err) {
+      const m = (err as Error).message;
+      toast(m.includes('이 사이트') || m.includes('너무') ? m : '파일을 읽지 못했어요.');
+    }
+    input.value = '';
+  });
+
+  render();
+  // 백업 칸은 목록을 그린 뒤에 보인다 (먼저 보이면 목록이 들어오며 아래로 밀려 화면이 튄다)
+  document.getElementById('backup')!.hidden = false;
+</script>
+</Layout>
+
+<style>
+  .board {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 18px 0 14px;
+  }
+  .board :global(.board-cell) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-height: 64px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .board :global(.board-cell.wide) {
+    grid-column: span 2;
+    flex-direction: row;
+    gap: 8px;
+    min-height: 48px;
+  }
+  .board :global(.board-cell .num) {
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .board :global(.board-cell.wide .num) {
+    font-size: 1.05rem;
+  }
+  .board :global(.board-cell .lbl) {
+    font-size: 0.85rem;
+  }
+  .board :global(.board-cell[aria-pressed='true']) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .board :global(.board-cell[aria-pressed='true'] .num) {
+    color: var(--accent-strong);
+  }
+  .items {
+    margin-top: 12px;
+  }
+  :global(.item) {
+    display: grid;
+    gap: 12px;
+  }
+  :global(.item.status-paid) {
+    opacity: 0.85;
+  }
+  :global(.item-top) {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  :global(.item-top .svc-tags) {
+    flex-shrink: 0;
+  }
+  :global(.item .plain) {
+    color: var(--text);
+  }
+  /* 목록 카드의 "카드 전체 클릭" 덮개를 끈다: 진행 카드에는 버튼이 많다 */
+  :global(.item .svc-title a::after) {
+    content: none;
+  }
+
+  /* 단계 표시 */
+  :global(.steps) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: relative;
+  }
+  :global(.steps)::before {
+    content: '';
+    position: absolute;
+    top: 21px;
+    left: 12.5%;
+    right: 12.5%;
+    border-top: 2px solid var(--line-strong);
+  }
+  :global(.step button) {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--text-3);
+    cursor: pointer;
+  }
+  :global(.step .dot) {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin-top: 7px;
+    border-radius: 50%;
+    border: 2px solid var(--line-strong);
+    background: var(--surface);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  :global(.step.done .dot) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  :global(.step.now .dot) {
+    border-color: var(--accent);
+    color: var(--accent-strong);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+  :global(.step-label) {
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+  :global(.step.now .step-label) {
+    color: var(--accent-strong);
+    font-weight: 700;
+  }
+  :global(.step.done .step-label) {
+    color: var(--text-2);
+  }
+  :global(.step-date) {
+    font-size: 0.75rem;
+    color: var(--text-3);
+  }
+
+  :global(.next) {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-sunk);
+    font-size: 0.95rem;
+  }
+  :global(.next strong) {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--accent-strong);
+  }
+  :global(.where) {
+    margin: -4px 0 0;
+  }
+
+  /* 체크리스트 */
+  :global(.check),
+  :global(.memo-box) {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  :global(.check summary),
+  :global(.memo-box summary) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  :global(.prog) {
+    font-size: 0.85rem;
+    color: var(--text-2);
+    font-weight: 600;
+  }
+  :global(.bar) {
+    flex: 1;
+    max-width: 160px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  :global(.bar span) {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  :global(.todos) {
+    list-style: none;
+    padding: 0;
+    margin: 4px 0 10px;
+  }
+  :global(.todo) {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  :global(.todo label) {
+    flex: 1;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 8px 0;
+    min-height: 44px;
+    cursor: pointer;
+    font-size: 0.95rem;
+  }
+  :global(.todo input) {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+  }
+  :global(.todo.is-done span) {
+    color: var(--text-3);
+    text-decoration: line-through;
+  }
+  :global(.todo .x) {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: var(--text-3);
+    font-size: 1.3rem;
+    cursor: pointer;
+  }
+  :global(.add) {
+    display: flex;
+    gap: 8px;
+  }
+  :global(.add .input) {
+    min-height: 44px;
+  }
+  :global(.add .btn) {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  :global(.memo) {
+    min-height: 64px !important;
+    font-size: 0.95rem;
+  }
+  :global(.item-foot) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: -4px;
+  }
+  :global(.item-foot .btn) {
+    font-weight: 500;
+    font-size: 0.92rem;
+    color: var(--text-2);
+  }
+  .extra {
+    margin: 14px 0 0;
+  }
+  .linkish {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .btn-row label.btn {
+    cursor: pointer;
+  }
+  .btn-row label.btn:focus-within {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (max-width: 380px) {
+    :global(.step-label) {
+      font-size: 0.74rem;
+    }
+  }
+</style>

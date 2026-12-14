@@ -1,0 +1,139 @@
+---
+// P2 내 조건
+import Layout from '../layouts/Layout.astro';
+import { CHIPS } from '../lib/match.ts';
+import { SIDO_KEYS, SIGUNGU } from '../lib/region.ts';
+---
+
+<Layout title="내 조건" active="profile" noindex>
+  <h1>내 조건</h1>
+  <p class="muted">고른 조건은 이 기기 브라우저에만 저장되고 어디에도 보내지 않아요. 모두 건너뛰어도 돼요.</p>
+
+  <form class="card stack form" data-form novalidate>
+    <div>
+      <label class="field" for="age">나이 (만 나이)</label>
+      <input class="input" id="age" name="age" type="number" inputmode="numeric" min="0" max="120" placeholder="예: 29" autocomplete="off" />
+      <p class="hint">부모님 대신 찾는다면 부모님 나이를 넣어 보세요.</p>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <label class="field" for="sido">사는 곳 (시도)</label>
+        <select class="input" id="sido" name="sido">
+          <option value="">선택 안 함</option>
+          {SIDO_KEYS.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      </div>
+      <div>
+        <label class="field" for="sigungu">시군구</label>
+        <select class="input" id="sigungu" name="sigungu" disabled>
+          <option value="">시군구 전체</option>
+        </select>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend class="field">내 상황 <span class="muted small">(여러 개 고를 수 있어요)</span></legend>
+      <div class="chips">
+        {
+          CHIPS.map((c) => (
+            <label class="chip">
+              <input type="checkbox" name="chips" value={c.id} />
+              {c.label}
+            </label>
+          ))
+        }
+      </div>
+      <p class="hint">소득 금액은 묻지 않아요. 소득 기준이 있는 지원금은 상세에 "소득 기준 있음"으로 표시돼요.</p>
+    </fieldset>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit">저장하고 맞춤 목록 보기</button>
+      <button class="btn btn-ghost" type="button" data-clear>조건 지우기</button>
+    </div>
+  </form>
+
+  <p class="small muted note">조건이 맞아 보여도 "대상일 가능성이 있다"는 뜻이에요. 최종 자격은 신청처에서 확인하세요.</p>
+
+  <script is:inline type="application/json" id="sigungu-data" set:html={JSON.stringify(SIGUNGU)} />
+<script>
+  import { getProfile, setProfile } from '../lib/store.ts';
+  import { u, toast } from '../lib/client.ts';
+
+  const form = document.querySelector<HTMLFormElement>('[data-form]')!;
+  const sido = form.querySelector<HTMLSelectElement>('#sido')!;
+  const sgg = form.querySelector<HTMLSelectElement>('#sigungu')!;
+  const age = form.querySelector<HTMLInputElement>('#age')!;
+  const SIGUNGU = JSON.parse(document.getElementById('sigungu-data')!.textContent || '{}') as Record<string, string[]>;
+
+  function fillSigungu(selected = '') {
+    const list = SIGUNGU[sido.value] ?? [];
+    sgg.innerHTML = '<option value="">시군구 전체</option>' + list.map((s) => `<option value="${s}">${s}</option>`).join('');
+    sgg.disabled = list.length === 0;
+    sgg.value = list.includes(selected) ? selected : '';
+  }
+  sido.addEventListener('change', () => fillSigungu());
+
+  const p = getProfile();
+  if (p) {
+    if (p.age != null) age.value = String(p.age);
+    sido.value = p.sido ?? '';
+    fillSigungu(p.sigungu ?? '');
+    for (const cb of form.querySelectorAll<HTMLInputElement>('input[name=chips]')) cb.checked = p.chips.includes(cb.value);
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = age.value.trim() === '' ? undefined : Math.round(Number(age.value));
+    if (n != null && (!Number.isFinite(n) || n < 0 || n > 120)) {
+      age.setAttribute('aria-invalid', 'true');
+      age.focus();
+      toast('나이는 0~120 사이 숫자로 넣어 주세요.');
+      return;
+    }
+    age.removeAttribute('aria-invalid');
+    const chips = [...form.querySelectorAll<HTMLInputElement>('input[name=chips]:checked')].map((c) => c.value);
+    setProfile({ age: n, sido: sido.value || undefined, sigungu: sgg.value || undefined, chips });
+    location.href = u('/list/?mine=1');
+  });
+
+  form.querySelector('[data-clear]')!.addEventListener('click', () => {
+    setProfile(null);
+    form.reset();
+    fillSigungu();
+    toast('조건을 지웠어요.');
+  });
+</script>
+</Layout>
+
+<style>
+  .form {
+    margin-top: 16px;
+    padding: 20px;
+  }
+  .form > * + * {
+    margin-top: 22px;
+  }
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  legend {
+    padding: 0;
+    margin-bottom: 8px;
+  }
+  .note {
+    margin-top: 16px;
+  }
+  @media (max-width: 400px) {
+    .grid2 {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

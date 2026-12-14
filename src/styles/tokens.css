@@ -1,0 +1,29 @@
+/* 흰 바탕 + 아주 옅은 회색 칸 + 차분한 포인트 색 1개(청록).
+   휴대폰이 다크 모드여도 늘 밝은 화면으로 보인다. 공공기관 상징색(태극 빨강·파랑)은 쓰지 않는다. */
+:root {
+  --bg: #ffffff;
+  --bg-sunk: #f5f7f8; /* 안내 상자·다음 할 일 등 살짝 들어간 칸 */
+  --surface: #ffffff; /* 카드 */
+  --text: #1d2125;
+  --text-2: #4e565e;
+  --text-3: #667079;
+  --line: #e6e9ec;
+  --line-strong: #d3d8dd;
+  --accent: #1f7a68;
+  --accent-strong: #17614f;
+  --accent-soft: #e8f4f0;
+  --accent-text: #ffffff;
+  --warn: #8a4b12;
+  --warn-soft: #fdf2e4;
+  --danger: #9b2c2c;
+  --ok: #2c6a3a;
+  --ok-soft: #e9f5eb;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 6px rgb(16 24 40 / 0.04);
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-pill: 999px;
+  --font: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR',
+    'Malgun Gothic', sans-serif;
+  --maxw: 720px;
+  color-scheme: light;
+}

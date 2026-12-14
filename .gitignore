@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.astro/
+.env
+data/*.json
+public/calendar/
+public/index.json
+public/search.json
+public/meta.json
+public/d/
+public/soon.json
+.DS_Store
+**/.DS_Store

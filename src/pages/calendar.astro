@@ -1,0 +1,173 @@
+---
+import GuideShot from '../components/GuideShot.astro';
+// P6 알림 설정 (분야별 마감 캘린더 구독)
+import Layout from '../layouts/Layout.astro';
+import { getCalendars } from '../lib/data.server.ts';
+import { u } from '../lib/site.ts';
+
+const cals = getCalendars();
+const base = new URL(u('/calendar/'), Astro.site);
+const items = [{ field: '전체 분야', slug: 'all', count: cals.all }, ...cals.fields];
+---
+
+<Layout title="마감 알림 받기" active="calendar" description="분야별 지원금 마감 일정을 아이폰·구글 캘린더로 구독하세요. 마감 3일 전과 당일에 알림이 와요.">
+  <h1>마감 알림 받기</h1>
+  <p class="muted">
+    앱 설치나 문자 없이, 쓰고 있는 휴대폰 캘린더가 알려줘요. 일정마다 <strong>마감 3일 전 오전 9시</strong>와 <strong>당일 오전 9시</strong>에 알림이 들어 있어요.
+  </p>
+  <p class="notice small">
+    마감일이 날짜로 정해진 지원금은 전체의 일부예요. 대부분은 "상시"나 "예산 소진 시"라 캘린더 일정이 없어요. 그런 지원금은 <a href={u('/saved/')}>내 진행 관리</a>에서 서류 준비와 신청 여부를 챙기세요.
+  </p>
+
+  <div class="two">
+    <section class="card">
+      <h2>내 찜만 받기</h2>
+      <p class="small muted">찜한 지원금의 마감일만 정확히 들어가요. 나중에 마감이 바뀌면 다시 추가해야 해요.</p>
+      <a class="btn btn-block" href={u('/saved/')}>내 진행 관리에서 내보내기</a>
+    </section>
+    <section class="card">
+      <h2>분야별로 구독하기</h2>
+      <p class="small muted">매일 새로 만들어져서 마감이 바뀌면 자동으로 반영돼요. 대신 내 조건이 아닌 지원금도 들어가요.</p>
+      <a class="btn btn-block" href="#subscribe">구독 링크 보기</a>
+    </section>
+  </div>
+
+  <section class="section" id="subscribe" aria-labelledby="sub-h">
+    <h2 id="sub-h">분야별 마감 캘린더</h2>
+    <ul class="list cals">
+      {
+        items.map((c) => {
+          const https = new URL(`${c.slug}.ics`, base).toString();
+          const webcal = https.replace(/^https?:/, 'webcal:');
+          return (
+            <li class="card cal">
+              <div>
+                <strong>{c.field}</strong>
+                <span class="small muted"> · 다가오는 마감 {c.count}건</span>
+              </div>
+              <div class="btn-row">
+                <a class="btn btn-primary" href={webcal}>아이폰에서 구독</a>
+                <button type="button" class="btn" data-copy={https}>
+                  주소 복사 (구글용)
+                </button>
+              </div>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </section>
+
+  <section class="section" aria-labelledby="ios-h">
+    <h2 id="ios-h">아이폰 캘린더에 직접 추가하는 법</h2>
+    <p class="small muted">위 "아이폰에서 구독"을 누르면 대부분 바로 열려요. 안 열리면 아래처럼 하세요.</p>
+    <ol class="how">
+      <li class="card">
+        <span class="num" aria-hidden="true">1</span>
+        <div><strong>주소 복사</strong><p>위에서 원하는 분야의 "주소 복사"를 눌러요.</p></div>
+        <GuideShot shot="ios-copy" />
+      </li>
+      <li class="card">
+        <span class="num" aria-hidden="true">2</span>
+        <div><strong>설정 앱 열기</strong><p>설정 → 앱 → 캘린더 → 캘린더 계정 → 계정 추가 → 기타 → <b>구독 캘린더 추가</b></p></div>
+        <GuideShot shot="ios-settings" />
+      </li>
+      <li class="card">
+        <span class="num" aria-hidden="true">3</span>
+        <div><strong>주소 붙여넣고 저장</strong><p>서버 칸에 붙여넣고 다음 → 저장. 알림을 받으려면 "알림 제거"를 끄세요.</p></div>
+        <GuideShot shot="ios-server" />
+      </li>
+    </ol>
+  </section>
+
+  <section class="section" aria-labelledby="g-h">
+    <h2 id="g-h">구글 캘린더에 추가하는 법</h2>
+    <ol class="how">
+      <li class="card">
+        <span class="num" aria-hidden="true">1</span>
+        <div><strong>주소 복사</strong><p>위에서 원하는 분야의 "주소 복사"를 눌러요.</p></div>
+        <GuideShot shot="g-copy" />
+      </li>
+      <li class="card">
+        <span class="num" aria-hidden="true">2</span>
+        <div><strong>컴퓨터에서 구글 캘린더 열기</strong><p>왼쪽 "다른 캘린더" 옆 <b>+</b> → <b>URL로 추가</b> (휴대폰 앱에서는 추가할 수 없어요)</p></div>
+        <GuideShot shot="g-add" />
+      </li>
+      <li class="card">
+        <span class="num" aria-hidden="true">3</span>
+        <div><strong>붙여넣고 캘린더 추가</strong><p>추가하면 휴대폰 구글 캘린더에도 보여요. 구글은 갱신이 하루 이상 늦을 수 있어요.</p></div>
+        <GuideShot shot="g-url" />
+      </li>
+    </ol>
+  </section>
+
+  <p class="notice small">캘린더 일정은 신청기한 문장을 해석해 만든 거예요. 해석이 틀릴 수 있으니 최종 기한은 신청처에서 확인하세요. "상시", "예산 소진 시"처럼 마감일이 없는 지원금은 일정이 만들어지지 않아요.</p>
+<script>
+  import { toast } from '../lib/client.ts';
+  document.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-copy]');
+    if (!b) return;
+    try {
+      await navigator.clipboard.writeText(b.dataset.copy!);
+      toast('캘린더 주소를 복사했어요.');
+    } catch {
+      prompt('아래 주소를 복사하세요', b.dataset.copy);
+    }
+  });
+</script>
+</Layout>
+
+<style>
+  .two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .two h2 {
+    font-size: 1.05rem;
+  }
+  .cal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .how {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 10px;
+  }
+  .how li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 14px;
+    align-items: start;
+  }
+  .how p {
+    margin: 2px 0 0;
+    color: var(--text-2);
+    font-size: 0.95rem;
+  }
+  .num {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+  }
+  .how :global(.shot) {
+    grid-column: 2;
+  }
+  @media (max-width: 420px) {
+    .how :global(.shot) {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

@@ -1,0 +1,241 @@
+---
+// P1 첫 화면
+import Layout from '../layouts/Layout.astro';
+import { getData } from '../lib/data.server.ts';
+import { SITE_TAGLINE, u } from '../lib/site.ts';
+import { fieldSlug } from '../lib/fields.ts';
+
+const { meta } = getData();
+---
+
+<Layout active="home">
+  <section class="hero">
+    <h1>{SITE_TAGLINE}</h1>
+    <p class="muted lead">
+      나이·지역·상황을 고르면 대상일 가능성이 있는 정부·지자체 지원금을 모아 보여드려요. 찜해 두면 <strong>서류 준비 → 신청 완료 → 지급 완료</strong>까지 단계별로 챙길 수 있어요.
+    </p>
+    <div class="btn-row">
+      <a class="btn btn-primary hero-cta" href={u('/profile/')} data-cta>나에게 맞는 지원금 찾기</a>
+      <a class="btn" href={u('/list/')}>조건 없이 전체 보기</a>
+    </div>
+    <p class="hint">로그인 없음 · 입력한 내용은 이 기기에만 저장돼요 · 지원금 {meta.count.toLocaleString('ko-KR')}건</p>
+  </section>
+
+  <section class="section" aria-labelledby="my-h" data-my hidden>
+    <div class="section-head">
+      <h2 id="my-h">내 진행 현황</h2>
+      <a href={u('/saved/')} class="small">진행 관리로 가기</a>
+    </div>
+    <div class="card my">
+      <ol class="pipe" data-pipe></ol>
+      <ul class="todo-list" data-next-list></ul>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="how-h">
+    <h2 id="how-h">이렇게 써요</h2>
+    <ol class="steps-intro">
+      <li class="card"><strong>찾기</strong><span class="muted">나이, 사는 곳, 내 상황을 고르면 맞을 수 있는 지원금만 보여드려요.</span></li>
+      <li class="card"><strong>찜하기</strong><span class="muted">관심 있는 지원금을 찜해 두면 내 진행 관리에 쌓여요.</span></li>
+      <li class="card"><strong>서류 체크</strong><span class="muted">지원금의 구비서류로 체크리스트를 만들어 드려요. 할 일도 직접 적을 수 있어요.</span></li>
+      <li class="card"><strong>신청·지급 기록</strong><span class="muted">공식 사이트에서 신청하고, 신청일과 지급 여부를 기록해요.</span></li>
+    </ol>
+  </section>
+
+  <section class="section" aria-labelledby="field-h">
+    <h2 id="field-h">분야별로 보기</h2>
+    <ul class="chips fields">
+      {meta.fields.map((f) => <li><a class={`chip fld fld-chip f-${fieldSlug(f)}`} href={u(`/list/?field=${encodeURIComponent(f)}`)}>{f}</a></li>)}
+    </ul>
+  </section>
+
+  <section class="section" aria-labelledby="soon-h" data-soon-section hidden>
+    <div class="section-head">
+      <h2 id="soon-h">이번 주 마감</h2>
+      <a href={u('/list/?sort=deadline')} class="small">마감 임박순 목록</a>
+    </div>
+    <p class="small muted" data-soon-note>7일 안에 신청이 끝나는 지원금이에요.</p>
+    <ul class="list" data-soon aria-live="polite"></ul>
+  </section>
+
+  <aside class="notice">
+    <strong>비공식 안내 서비스예요.</strong> 여기 보이는 결과는 "대상일 가능성이 있어요"라는 뜻이고, 최종 자격은 신청처에서 확인해야 해요. 이 사이트는 개인정보를 묻거나 문자로 링크를 보내지 않아요.
+    <a href={u('/about/')}>서비스 안내 보기</a>
+  </aside>
+<script>
+  import { loadSoon, cardHTML, today, wireSaveButtons, u, esc } from '../lib/client.ts';
+  import { daysLeft } from '../lib/deadline.ts';
+  import { getProfile, getSaved, STATUS_LABEL, STATUS_ORDER, NEXT_BUTTON } from '../lib/store.ts';
+  import { hasProfile, matchItem, profileCodes } from '../lib/match.ts';
+
+  const t = today();
+  const p = getProfile();
+  if (hasProfile(p)) {
+    const cta = document.querySelector<HTMLAnchorElement>('[data-cta]');
+    if (cta) {
+      cta.textContent = '내 조건 맞춤 목록 보기';
+      cta.href = u('/list/?mine=1');
+    }
+  }
+
+  // 내 진행 현황: 찜이 있으면 첫 화면 맨 위에서 다음 할 일을 보여준다
+  function renderMine() {
+    const all = Object.values(getSaved());
+    const box = document.querySelector<HTMLElement>('[data-my]')!;
+    box.hidden = all.length === 0;
+    if (!all.length) return;
+    document.querySelector('.hero')!.after(box);
+    document.querySelector<HTMLElement>('[data-pipe]')!.innerHTML = STATUS_ORDER.map((k) => {
+      const n = all.filter((s) => s.status === k).length;
+      return `<li><a href="${u(`/saved/?tab=${k}`)}"><span class="n">${n}</span><span class="l">${STATUS_LABEL[k]}</span></a></li>`;
+    }).join('');
+    const doing = all
+      .filter((s) => s.status === 'interest' || s.status === 'docs')
+      .filter((s) => !(s.kind === 'range' && s.end && daysLeft(s.end, t) < 0))
+      .sort((a, b) => (a.status === b.status ? (a.end ?? '9').localeCompare(b.end ?? '9') : a.status === 'docs' ? -1 : 1))
+      .slice(0, 3);
+    document.querySelector<HTMLElement>('[data-next-list]')!.innerHTML = doing.length
+      ? doing
+          .map((s) => {
+            const left = s.todos.filter((x) => !x.done).length;
+            const what = s.status === 'docs' ? (s.todos.length ? `서류·할 일 ${left}개 남음` : '서류 준비 중') : `다음: ${NEXT_BUTTON[s.status]}`;
+            const due = s.kind === 'range' && s.end ? ` · D-${daysLeft(s.end, t)}` : '';
+            return `<li><a href="${u('/saved/')}"><span class="nm">${esc(s.name)}</span><span class="what">${esc(what)}${due}</span></a></li>`;
+          })
+          .join('')
+      : '<li class="muted small">진행 중인 지원금이 없어요. 새 지원금을 찾아보세요.</li>';
+  }
+  renderMine();
+  window.addEventListener('jm:change', renderMine);
+
+  wireSaveButtons();
+
+  // 이번 주 마감: 있을 때만 보여준다
+  loadSoon()
+    .then((items) => {
+      const mine = hasProfile(p) ? profileCodes(p) : null;
+      const soon = items
+        .filter((it) => it.dk === 'range' && it.de && daysLeft(it.de, t) >= 0 && daysLeft(it.de, t) <= 7)
+        .filter((it) => !mine || matchItem(it, p!, mine) !== 'no')
+        .sort((a, b) => (a.de! < b.de! ? -1 : a.de! > b.de! ? 1 : 0))
+        .slice(0, 5);
+      if (!soon.length) return;
+      if (mine) document.querySelector('[data-soon-note]')!.textContent = '7일 안에 신청이 끝나는 지원금 중 내 조건과 맞을 수 있는 것만 모았어요.';
+      document.querySelector<HTMLElement>('[data-soon]')!.innerHTML = soon
+        .map((it) => cardHTML(it, { check: mine ? matchItem(it, p!, mine) === 'check' : false }))
+        .join('');
+      document.querySelector<HTMLElement>('[data-soon-section]')!.hidden = false;
+    })
+    .catch(() => {});
+</script>
+</Layout>
+
+<style>
+  .hero {
+    padding: 16px 0 8px;
+  }
+  .hero h1 {
+    font-size: clamp(1.55rem, 5vw, 2rem);
+    max-width: 18em;
+  }
+  .lead {
+    font-size: 1.05rem;
+    max-width: 34em;
+  }
+  .lead strong {
+    color: var(--text);
+  }
+  .hero .btn-row {
+    margin: 20px 0 8px;
+  }
+  .hero-cta {
+    padding-inline: 22px;
+    font-size: 1.02rem;
+  }
+  .fields {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .steps-intro {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    counter-reset: step;
+  }
+  .steps-intro li {
+    counter-increment: step;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.95rem;
+  }
+  .steps-intro li strong::before {
+    content: counter(step) '. ';
+    color: var(--accent);
+  }
+  .my {
+    display: grid;
+    gap: 14px;
+  }
+  .pipe {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .pipe :global(a) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 56px;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    background: var(--bg-sunk);
+    color: var(--text-2);
+    text-decoration: none;
+  }
+  .pipe :global(.n) {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .pipe :global(.l) {
+    font-size: 0.82rem;
+  }
+  .todo-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+  .todo-list :global(a) {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    align-items: center;
+    padding: 6px 2px;
+    border-top: 1px solid var(--line);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .todo-list :global(.nm) {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .todo-list :global(.what) {
+    flex-shrink: 0;
+    font-size: 0.88rem;
+    color: var(--accent-strong);
+  }
+</style>
