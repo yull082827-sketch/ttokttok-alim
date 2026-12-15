@@ -1,4 +1,4 @@
-# 매일 04:00 KST(19:00 UTC) 수집 → 검증 → 빌드 → GitHub Pages 배포 → 점검 리포트
+# 매일 06:00 KST(21:00 UTC) 수집 → 검증 → 빌드 → GitHub Pages 배포 → 점검 리포트
 #
 # 처음 한 번 설정 (저장소 Settings):
 #   Secrets and variables → Actions
@@ -20,7 +20,8 @@ name: daily
 
 on:
   schedule:
-    - cron: '0 19 * * *'
+    # 정부 데이터가 05시 전후에 갱신되므로 그 뒤에 받는다. GitHub 예약은 수십 분 늦을 수 있음
+    - cron: '0 21 * * *'
   workflow_dispatch:
     inputs:
       test_alert:
@@ -126,6 +127,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          # 되돌리기용: 이전 실행의 deploy 작업만 다시 실행하면 그때 사이트로 돌아간다 (보관 기간 안에서만)
+          retention-days: 7
 
       # 실패 사유를 알림 단계로 넘긴다
       - name: 실패 사유 기록

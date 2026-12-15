@@ -1,0 +1,33 @@
+# PR(주로 Dependabot) 검사: 실제 API·배포 없이 테스트와 샘플 데이터 빌드만 한다.
+name: pr-check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run sample
+      - name: 빌드 (샘플 데이터)
+        run: npm run build
+        env:
+          SITE_URL: https://example.com
+          BASE_PATH: /ttokttok-alim
+      - name: 빌드 결과 확인
+        run: |
+          test -f dist/index.html
+          test -f dist/sw.js
+          test -f dist/sitemap.xml

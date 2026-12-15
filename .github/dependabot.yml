@@ -1,0 +1,30 @@
+# 의존성 업데이트 PR 을 매주 월요일 한 번에 모아서 연다.
+# 보안 취약점 수정 PR 은 이 일정과 상관없이 바로 열린다 (저장소 설정의 Dependabot security updates).
+# PR 마다 pr-check.yml 이 테스트·빌드를 돌린다. 초록색이면 합쳐도 되고, 합치면 main 푸시로 수집·배포가 돈다.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: 'deps'
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Seoul
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: 'ci'
