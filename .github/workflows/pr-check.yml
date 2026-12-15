@@ -26,6 +26,7 @@ jobs:
         env:
           SITE_URL: https://example.com
           BASE_PATH: /ttokttok-alim
+          ALLOW_SAMPLE_BUILD: '1' # 이 워크플로에는 배포가 없어서 샘플 빌드 허용
       - name: 빌드 결과 확인
         run: |
           test -f dist/index.html

@@ -24,7 +24,8 @@ if (!existsSync(new URL('services.json', DATA_DIR))) {
 }
 
 const { services, meta } = await loadData();
-if (process.env.CI && meta.source !== 'api') {
+// ALLOW_SAMPLE_BUILD=1 은 배포 단계가 없는 PR 검사(pr-check.yml)에서만 쓴다
+if (process.env.CI && meta.source !== 'api' && process.env.ALLOW_SAMPLE_BUILD !== '1') {
   console.error('CI 에서 샘플 데이터로는 배포하지 않아요.');
   process.exit(1);
 }
