@@ -30,6 +30,10 @@ const MIN_COND_RATIO = Number(process.env.MIN_COND_RATIO ?? 0.5); // 지원조�
 type Raw = Record<string, unknown>;
 
 export class GateError extends Error {}
+/** 수집 도중 원본이 바뀐 듯한 실패 (빈 페이지, 건수 불일치). 잠시 뒤 처음부터 다시 받으면 대개 풀린다 */
+export class DataShiftError extends GateError {}
+
+const RETRY_WAIT_MS = Number(process.env.RETRY_WAIT_MS ?? 120_000); // 재수집 전 대기 (기본 2분)
 
 const hide = (s: string) => (KEY ? s.split(KEY).join('***').split(encodeURIComponent(KEY)).join('***') : s);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -89,13 +93,13 @@ async function fetchAll(endpoint: string): Promise<{ rows: Raw[]; total: number;
     }
     console.log(`  ${endpoint}: ${received} / ${total}`);
     if (received >= total) break;
-    if (data.length === 0) throw new GateError(`${endpoint}: ${page}쪽이 비어 있어요 (${received}/${total}). 수집 중 데이터가 바뀌었거나 API 이상이에요.`);
+    if (data.length === 0) throw new DataShiftError(`${endpoint}: ${page}쪽이 비어 있어요 (${received}/${total}). 수집 중 데이터가 바뀌었거나 API 이상이에요.`);
     await sleep(300); // 서버 부담 줄이기
   }
   if (page > MAX_PAGES) throw new GateError(`${endpoint}: ${MAX_PAGES}쪽을 넘었어요. 응답 페이징이 이상해요.`);
   const rows = [...byKey.values()];
   if (rows.length < total * 0.99) {
-    throw new GateError(`${endpoint}: 받은 건수(${rows.length})가 totalCount(${total})보다 1% 넘게 적어요.`);
+    throw new DataShiftError(`${endpoint}: 받은 건수(${rows.length})가 totalCount(${total})보다 1% 넘게 적어요.`);
   }
   return { rows, total, calls: page };
 }
@@ -108,6 +112,24 @@ function checkSchema(endpoint: string, rows: Raw[], required: string[]) {
     const has = sample.filter((r) => f in r).length;
     if (has < sample.length * 0.9) {
       throw new GateError(`${endpoint}: '${f}' 필드가 응답에서 사라졌어요. API 명세가 바뀌었는지 확인하세요.`);
+    }
+  }
+}
+
+/** DataShiftError 면 wait 만큼 쉬고 처음부터 한 번만 다시 시도. 다른 실패는 그대로 던진다 */
+export async function withOneRetry<T>(run: () => Promise<T>, wait = RETRY_WAIT_MS, pause = sleep): Promise<{ value: T; retried: boolean }> {
+  try {
+    return { value: await run(), retried: false };
+  } catch (e) {
+    if (!(e instanceof DataShiftError)) throw e;
+    console.warn(`\n수집 중 데이터가 바뀐 것 같아요: ${hide(e.message)}`);
+    console.warn(`${Math.round(wait / 1000)}초 뒤 처음부터 한 번 더 받아요.`);
+    await pause(wait);
+    try {
+      return { value: await run(), retried: true };
+    } catch (e2) {
+      if (e2 instanceof GateError) e2.message = `다시 받아도 실패: ${e2.message} (첫 시도: ${e.message})`;
+      throw e2;
     }
   }
 }
@@ -146,13 +168,19 @@ export async function build(source: 'api' | 'sample' | 'cache') {
   let calls = 0;
 
   if (source === 'api') {
-    console.log('공공서비스 목록 수집 중…');
-    const L = await fetchAll('serviceList');
-    console.log('지원조건 수집 중…');
-    const C = await fetchAll('supportConditions');
-    console.log('상세 정보 수집 중…');
-    // serviceDetail 도 페이지 단위로 받을 수 있어, 바뀐 건만 건별로 부르는 것보다 호출 수가 훨씬 적다 (하루 약 33회)
-    const D = await fetchAll('serviceDetail');
+    let tried = 0;
+    const { value: { L, C, D }, retried } = await withOneRetry(async () => {
+      tried++;
+      console.log('공공서비스 목록 수집 중…');
+      const L = await fetchAll('serviceList');
+      console.log('지원조건 수집 중…');
+      const C = await fetchAll('supportConditions');
+      console.log('상세 정보 수집 중…');
+      // serviceDetail 도 페이지 단위로 받을 수 있어, 바뀐 건만 건별로 부르는 것보다 호출 수가 훨씬 적다 (하루 약 33회)
+      const D = await fetchAll('serviceDetail');
+      return { L, C, D };
+    });
+    if (retried) console.log(`재수집 성공 (${tried}번째 시도)`);
     list = L.rows;
     conds = C.rows;
     details = D.rows;

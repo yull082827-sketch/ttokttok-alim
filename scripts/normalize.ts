@@ -74,8 +74,26 @@ export function toConditions(c: Raw | undefined): Conditions {
   return out;
 }
 
-function safeUrl(u: unknown): string {
-  const s = str(u);
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+/** 원본 데이터에 HTML 엔티티(&amp; 등)가 섞여 오는 경우가 있어 풀어 준다. &amp;amp; 처럼 겹친 것도 처리 */
+export function decodeEntities(s: string): string {
+  for (let i = 0; i < 3; i++) {
+    const next = s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] === '#') {
+        const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+      }
+      return ENTITIES[e.toLowerCase()] ?? m;
+    });
+    if (next === s) break;
+    s = next;
+  }
+  return s;
+}
+
+export function safeUrl(u: unknown): string {
+  const s = decodeEntities(str(u));
   if (!/^https?:\/\//i.test(s)) return '';
   try {
     return new URL(s).toString();
