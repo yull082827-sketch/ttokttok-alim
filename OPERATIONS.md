@@ -75,6 +75,8 @@
 
 자동으로 판단할 숫자가 없으면 "정상"이 아니라 **확인 불가**와 이유를 적는다.
 
+보안팀 줄은 지금 **확인 불가**로 나온다. 자동 실행 기본 토큰은 Dependabot·비밀값 경고를 읽을 권한이 없기 때문이다. 그동안 보안팀은 Settings → Security(또는 저장소 Security 탭)를 직접 본다. 자동으로 보려면 운영자가 읽기 전용 토큰(Dependabot alerts·Secret scanning alerts: Read)을 만들어 Secret `SECURITY_READ_TOKEN`으로 넣어야 한다 (운영자 결정).
+
 ## 경보 등급
 
 | 등급 | 예 | 대응 | 자동으로 붙는 곳 |

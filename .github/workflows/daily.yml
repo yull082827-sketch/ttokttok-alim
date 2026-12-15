@@ -227,13 +227,14 @@ jobs:
           if grep -q -E '가장 높은 등급: (긴급|높음)' ops-log.md; then sed -i "1i @$OWNER 오늘 판단이 필요한 경보가 있어요.\n" ops-log.md; fi
           cat ops-log.md >> "$GITHUB_STEP_SUMMARY"
           TITLE="[기획 묶음] 운영 로그 $(TZ=Asia/Seoul date +%Y-%m)"
-          NUM=$(gh issue list -R "$R" --state open --label 운영로그 --search "\"$TITLE\" in:title" --json number -q '.[0].number')
+          # 검색(--search)은 방금 만든 이슈가 늦게 잡혀서 쓰지 않고, 라벨 목록에서 제목으로 고른다
+          NUM=$(gh issue list -R "$R" --state open --label 운영로그 --json number,title -q ".[] | select(.title == \"$TITLE\") | .number" | head -1)
           if [ -z "$NUM" ]; then
             for O in $(gh issue list -R "$R" --state open --label 운영로그 --json number -q '.[].number'); do gh issue close "$O" -R "$R" -c "다음 달 운영 로그로 넘어가요."; done
-            gh issue create -R "$R" -t "$TITLE" -l 운영로그 -l 묶음:기획 -b "매일 자동 수집 뒤 팀별 한 줄 보고가 댓글로 쌓여요. 형식: 날짜 | 팀 | 상태 | 내용과 조치 (OPERATIONS.md 참고)"
-            NUM=$(gh issue list -R "$R" --state open --label 운영로그 --search "\"$TITLE\" in:title" --json number -q '.[0].number')
+            URL=$(gh issue create -R "$R" -t "$TITLE" -l 운영로그 -l 묶음:기획 -b "매일 자동 수집 뒤 팀별 한 줄 보고가 댓글로 쌓여요. 형식: 날짜 | 팀 | 상태 | 내용과 조치 (OPERATIONS.md 참고)")
+            NUM="${URL##*/}"
           fi
-          gh issue comment "$NUM" -R "$R" -F ops-log.md
+          gh issue comment "$NUM" -R "$R" -F ops-log.md || { echo "::warning::운영 로그 댓글을 남기지 못했어요"; exit 1; }
       - name: 실패 이슈 닫기
         run: |
           for T in "자동 수집·배포 실패" "수집 건수 급감 — 배포 중단"; do
