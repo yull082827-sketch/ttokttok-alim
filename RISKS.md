@@ -133,3 +133,5 @@
 | 위험 | 상태 | 내용 |
 |---|---|---|
 | GitHub 예약 실행이 늦고 자주 건너뜀 | 제안 | daily 04:00 예약 → 실제 05:11 실행(71분 지연). uptime 30분 간격 예약 → 18시간 동안 11회(평균 약 1시간 40분 간격). 사이트 장애를 최대 2시간 늦게 알 수 있음 → 외부 감시(UptimeRobot 5분) 추가 권장 |
+| Dependabot 첫 PR #5 (Actions 6종 메이저 업데이트) | 합치기 결정 대기 | PR 검사 통과. 쓰는 입력값(path·name·retention-days)은 새 버전에도 그대로 있음. upload-pages-artifact v4+ 는 숨김 파일을 빼지만 dist 에 숨김 파일 0개. download-artifact v8 은 해시 불일치 시 실패(보안상 정상). 배포 경로는 합친 뒤 첫 실행에서만 검증됨 — 실패해도 이슈 알림 + 사이트 유지 |
+| 보안 알림 css-what 7.0.0 (moderate 3건) | 수정 대기 | astro → svgo → css-select 경유, 빌드할 때만 씀(사이트 방문자와 무관). 8.1.0 에서 고쳐졌지만 svgo 가 아직 7을 씀. astro 다운그레이드는 하지 않음. svgo 업데이트를 기다림 |
