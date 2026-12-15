@@ -1,0 +1,28 @@
+name: 팀 요청
+description: 다른 팀에 맡기는 일 (운영자 결정이 필요 없는 것)
+title: "[묶음명/팀명] "
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 무엇을
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 왜
+      description: 근거 숫자는 일일 점검 리포트·대시보드 기준
+    validations:
+      required: true
+  - type: input
+    id: until
+    attributes:
+      label: 언제까지
+    validations:
+      required: true
+  - type: dropdown
+    id: grade
+    attributes:
+      label: 경보 등급
+      options: [낮음 (주간 회의), 보통 (24시간 안), 높음 (당일), 긴급 (즉시)]

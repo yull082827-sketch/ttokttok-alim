@@ -83,6 +83,7 @@ jobs:
           echo "이전 건수: $PREV"
           mkdir -p data
           curl -fsS --max-time 30 "$BASE/snapshot.json" -o data/prev-snapshot.json || { rm -f data/prev-snapshot.json; echo "어제 목록 없음 (리포트의 신규·수정·삭제는 비교 불가)"; }
+          curl -fsS --max-time 20 "$BASE/ops-stats.json" -o data/prev-ops.json || rm -f data/prev-ops.json
 
       - name: 공공데이터 수집·검증
         env:
@@ -117,6 +118,12 @@ jobs:
 
       - name: 점검 리포트 작성
         run: node scripts/report.ts
+
+      # 팀별 한 줄 보고 재료 (report 작업에서 보안 알림·이슈 현황과 합쳐 운영 로그에 올린다)
+      - name: 운영 로그 재료
+        run: |
+          node scripts/ops-log.ts collect reports/ops.json
+          cp reports/ops.json dist/ops-stats.json
 
       - uses: actions/upload-artifact@v7
         with:
@@ -171,9 +178,11 @@ jobs:
       contents: write
       issues: write
       actions: read
+      security-events: read
     env:
       GH_TOKEN: ${{ github.token }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      OWNER: ${{ github.repository_owner }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -194,6 +203,37 @@ jobs:
           git add reports/
           git commit -m "점검 리포트 $(basename "$F" .md) [skip ci]" || exit 0
           for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # 매뉴얼의 "매일 한 줄 보고": 이번 달 운영 로그 이슈에 댓글로 남긴다. 긴급·높음이 있을 때만 운영자를 부른다
+      - name: 운영 한 줄 보고
+        continue-on-error: true
+        run: |
+          R="$GITHUB_REPOSITORY"
+          # 숫자를 못 얻으면(권한 없음 등) null → 보고서에 "확인 불가"로 나온다
+          cnt() { local v; v=$("$@" 2>/dev/null) && [[ "$v" =~ ^[0-9]+$ ]] && echo "$v" || echo null; }
+          DH=$(cnt gh api "repos/$R/dependabot/alerts?state=open&severity=high,critical&per_page=100" --jq length)
+          DA=$(cnt gh api "repos/$R/dependabot/alerts?state=open&per_page=100" --jq length)
+          SA=$(cnt gh api "repos/$R/secret-scanning/alerts?state=open&per_page=100" --jq length)
+          OD=$(cnt gh issue list -R "$R" --state open --label 결정요청 --json number --jq length)
+          A1=$(cnt gh issue list -R "$R" --state open --label 경보:긴급 --json number --jq length)
+          A2=$(cnt gh issue list -R "$R" --state open --label 경보:높음 --json number --jq length)
+          OA=$([ "$A1" != null ] && [ "$A2" != null ] && echo $((A1 + A2)) || echo null)
+          OR=$(cnt gh issue list -R "$R" --state open --label 신고 --json number --jq length)
+          printf '{"dependabotHigh":%s,"dependabotAll":%s,"secretAlerts":%s,"openDecisions":%s,"openAlerts":%s,"openReports":%s}' "$DH" "$DA" "$SA" "$OD" "$OA" "$OR" > gh.json
+          cat gh.json; echo
+          node scripts/ops-log.ts render new-report/ops.json gh.json > ops-log.md
+          if grep -q -E '가장 높은 등급: (긴급|높음)' ops-log.md; then sed -i "1i @$OWNER 오늘 판단이 필요한 경보가 있어요.\n" ops-log.md; fi
+          cat ops-log.md >> "$GITHUB_STEP_SUMMARY"
+          TITLE="[기획 묶음] 운영 로그 $(TZ=Asia/Seoul date +%Y-%m)"
+          NUM=$(gh issue list -R "$R" --state open --label 운영로그 --search "\"$TITLE\" in:title" --json number -q '.[0].number')
+          if [ -z "$NUM" ]; then
+            for O in $(gh issue list -R "$R" --state open --label 운영로그 --json number -q '.[].number'); do gh issue close "$O" -R "$R" -c "다음 달 운영 로그로 넘어가요."; done
+            gh issue create -R "$R" -t "$TITLE" -l 운영로그 -l 묶음:기획 -b "매일 자동 수집 뒤 팀별 한 줄 보고가 댓글로 쌓여요. 형식: 날짜 | 팀 | 상태 | 내용과 조치 (OPERATIONS.md 참고)"
+            NUM=$(gh issue list -R "$R" --state open --label 운영로그 --search "\"$TITLE\" in:title" --json number -q '.[0].number')
+          fi
+          gh issue comment "$NUM" -R "$R" -F ops-log.md
       - name: 실패 이슈 닫기
         run: |
           for T in "자동 수집·배포 실패" "수집 건수 급감 — 배포 중단"; do
@@ -233,7 +273,7 @@ jobs:
           BODY=$(printf '@%s %s 실행이 실패했어요.\n\n- 사유: %s\n- 사이트: 배포하지 않아 이전 데이터로 유지 중이에요.\n- 로그: %s\n\n다음 실행이 성공하면 이 이슈는 자동으로 닫혀요.' \
             "$OWNER" "$(TZ=Asia/Seoul date '+%F %H:%M')" "$REASON" "$RUN_URL")
           NUM=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number -q '.[0].number')
-          if [ -n "$NUM" ]; then gh issue comment "$NUM" -R "$GITHUB_REPOSITORY" -b "$BODY"; else gh issue create -R "$GITHUB_REPOSITORY" -t "$TITLE" -b "$BODY"; fi
+          if [ -n "$NUM" ]; then gh issue comment "$NUM" -R "$GITHUB_REPOSITORY" -b "$BODY"; else gh issue create -R "$GITHUB_REPOSITORY" -t "$TITLE" -b "$BODY" -l "경보:높음" -l "묶음:개발"; fi
       - name: 실패 리포트 커밋
         run: |
           node scripts/report.ts --failed "$REASON"

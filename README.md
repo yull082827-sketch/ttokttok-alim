@@ -33,6 +33,7 @@ npm run preview    # http://localhost:4321
 - `src/lib/deadline.ts` 신청기한 해석(F-06), `match.ts` 조건·지역 매칭(F-02, F-03), `ics.ts` 캘린더(F-09, F-11), `store.ts` localStorage
 - `src/pages/` P1~P7 화면
 - `.github/workflows/daily.yml` 매일 06:00 KST 수집 → 빌드 → GitHub Pages 배포
+- 운영 체계(팀별 한 줄 보고, 결정 요청서, 경보 등급, 되돌리기·키 유출 대응): [OPERATIONS.md](OPERATIONS.md)
 
 ## 배포 (GitHub Pages)
 

@@ -1,0 +1,78 @@
+name: 결정 요청서
+description: 운영자 결정이 필요한 안건 (한 안건에 한 장, 묶음당 주 3건 이내)
+title: "[묶음명] 결정 요청: "
+labels: [결정요청]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        돈·수익 모델·기능 추가와 제거·이름과 대외 문구·법적 영향·외부 협업은 운영자가 결정해요.
+        금요일 18:00까지 올리면 월요일 12:00 주간 결정 요청 묶음에 들어가요. 긴급 경보는 조치 후 바로 보고하세요.
+  - type: dropdown
+    id: bundle
+    attributes:
+      label: 묶음
+      options: [기획 묶음, 개발 묶음, 데이터·고객 묶음, 성장 묶음]
+    validations:
+      required: true
+  - type: input
+    id: deadline
+    attributes:
+      label: 결정 기한
+      description: YYYY-MM-DD
+      placeholder: "2026-12-21"
+    validations:
+      required: true
+  - type: input
+    id: miss
+    attributes:
+      label: 기한을 놓치면 생기는 일
+    validations:
+      required: true
+  - type: textarea
+    id: background
+    attributes:
+      label: 배경
+      description: 무엇을 보고 이 안건이 나왔나 (숫자·출처)
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: 선택지
+      value: |
+        - A: 내용 / 비용 / 시간 / 위험
+        - B: 내용 / 비용 / 시간 / 위험
+        - C: 아무것도 하지 않음 (현상 유지)
+    validations:
+      required: true
+  - type: textarea
+    id: recommend
+    attributes:
+      label: 묶음 추천
+      description: 선택지와 이유 한두 줄
+    validations:
+      required: true
+  - type: textarea
+    id: concerns
+    attributes:
+      label: 반대·우려 의견
+      description: 누가, 무엇을. 반대 의견도 지우지 않고 적어요
+  - type: input
+    id: owner
+    attributes:
+      label: 결정되면 실행할 팀과 완료 예정일
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: 운영자 결정
+      description: 운영자가 하나에 체크하고 메모를 남겨요. 실행이 끝나면 담당 팀이 결과를 댓글로 남기고 이슈를 닫아요 (닫힌 이슈 = 결정 기록)
+      value: |
+        - [ ] 승인
+        - [ ] 수정 후 승인
+        - [ ] 보류
+        - [ ] 반려
+
+        메모:
