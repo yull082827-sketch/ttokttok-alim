@@ -63,8 +63,8 @@ jobs:
           mkdir -p out && echo "알림 테스트: 일부러 실패시킨 실행이에요. 사이트는 바뀌지 않아요." > out/reason.txt
           cat out/reason.txt; exit 1
 
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -118,13 +118,13 @@ jobs:
       - name: 점검 리포트 작성
         run: node scripts/report.ts
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: report
           path: reports/
           retention-days: 7
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
           # 되돌리기용: 이전 실행의 deploy 작업만 다시 실행하면 그때 사이트로 돌아간다 (보관 기간 안에서만)
@@ -141,7 +141,7 @@ jobs:
           fi
           cat out/reason.txt
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: failure-reason
           path: out/reason.txt
@@ -159,7 +159,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   # 성공: 리포트 커밋 + 열려 있던 실패 이슈를 "복구됨"으로 닫는다
   report:
@@ -175,8 +175,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: report
           path: new-report/
@@ -216,13 +216,13 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       OWNER: ${{ github.repository_owner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: failure-reason
           path: out/
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: 이슈로 알리기
