@@ -275,6 +275,16 @@ p {
   color: var(--warn);
   border-color: transparent;
 }
+.tag-urgent {
+  background: var(--urgent);
+  color: #ffffff;
+  border-color: transparent;
+  font-weight: 700;
+}
+.urgent-text {
+  color: var(--urgent);
+  font-weight: 700;
+}
 .tag-closed {
   text-decoration: line-through;
 }

@@ -75,7 +75,7 @@ const { meta } = getData();
  </div>
 <script>
   import { loadSoon, cardHTML, today, wireSaveButtons, u, esc } from '../lib/client.ts';
-  import { daysLeft } from '../lib/deadline.ts';
+  import { daysLeft, deadlineLabel } from '../lib/deadline.ts';
   import { getProfile, getSaved, STATUS_LABEL, STATUS_ORDER, NEXT_BUTTON } from '../lib/store.ts';
   import { hasProfile, matchItem, profileCodes } from '../lib/match.ts';
 
@@ -110,7 +110,10 @@ const { meta } = getData();
           .map((s) => {
             const left = s.todos.filter((x) => !x.done).length;
             const what = s.status === 'docs' ? (s.todos.length ? `서류·할 일 ${left}개 남음` : '서류 준비 중') : `다음: ${NEXT_BUTTON[s.status]}`;
-            const due = s.kind === 'range' && s.end ? ` · D-${daysLeft(s.end, t)}` : '';
+            const due =
+              s.kind === 'range' && s.end
+                ? ` · <span${daysLeft(s.end, t) <= 3 ? ' class="urgent-text"' : ''}>${deadlineLabel('range', s.end, t)}</span>`
+                : '';
             return `<li><a href="${u('/saved/')}"><span class="nm">${esc(s.name)}</span><span class="what">${esc(what)}${due}</span></a></li>`;
           })
           .join('')

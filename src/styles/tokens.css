@@ -16,6 +16,7 @@
   --warn: #8a4b12;
   --warn-soft: #fdf2e4;
   --danger: #9b2c2c;
+  --urgent: #d32f2f; /* 마감 3일 전부터. 흰 글자와 대비 4.98:1 */
   --ok: #2c6a3a;
   --ok-soft: #e9f5eb;
   --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 6px rgb(16 24 40 / 0.04);

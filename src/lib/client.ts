@@ -1,7 +1,7 @@
 // 브라우저 공용 도우미: 데이터 불러오기, 카드 그리기, 찜 버튼, 알림 토스트, .ics 내려받기
 import type { IndexItem, DataMeta } from './types.ts';
 import { trackEvent, EVENTS } from './analytics.ts';
-import { todayKST, daysLeft, deadlineLabel } from './deadline.ts';
+import { todayKST, daysLeft, deadlineClass, deadlineLabel } from './deadline.ts';
 import { getSaved, toggleSaved, STATUS_LABEL, type SavedItem } from './store.ts';
 import { buildIcs, type IcsEvent } from './ics.ts';
 import { fieldSlug } from './fields.ts';
@@ -53,9 +53,8 @@ export function deadlineTag(kind: string, end: string | undefined, t = today()):
   const label = deadlineLabel(kind, end, t);
   if (kind === 'range' && end) {
     const n = daysLeft(end, t);
-    const cls = n < 0 ? 'tag tag-closed' : n <= 7 ? 'tag tag-soon' : 'tag tag-d';
     const full = n < 0 ? `마감됨 (${end})` : `마감 ${end}, ${label}`;
-    return `<span class="${cls}" title="${esc(full)}"><span class="sr-only">${esc(full)}</span><span aria-hidden="true">${esc(label)}</span></span>`;
+    return `<span class="${deadlineClass(n)}" title="${esc(full)}"><span class="sr-only">${esc(full)}</span><span aria-hidden="true">${esc(label)}</span></span>`;
   }
   return `<span class="tag">${esc(label)}</span>`;
 }

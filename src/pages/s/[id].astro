@@ -218,7 +218,7 @@ const ld = {
   import { trackEvent, EVENTS } from '../../lib/analytics.ts';
   import { wireSaveButtons, downloadIcs, toast, detailUrl, isNew, today } from '../../lib/client.ts';
   import { isSaved, getSaved, setStatus, nextStatus, seedTodos, STATUS_LABEL, STATUS_ORDER, NEXT_BUTTON, CONSENT_TODO } from '../../lib/store.ts';
-  import { daysLeft, deadlineLabel } from '../../lib/deadline.ts';
+  import { daysLeft, deadlineClass, deadlineLabel } from '../../lib/deadline.ts';
 
   const el = document.querySelector<HTMLElement>('[data-detail]')!;
   const d = el.dataset;
@@ -229,7 +229,7 @@ const ld = {
   if (d.kind === 'range' && d.end) {
     const n = daysLeft(d.end, t);
     dd.textContent = n < 0 ? `마감됨 (${d.end})` : `${deadlineLabel('range', d.end, t)} · ${d.end} 마감`;
-    dd.className = n < 0 ? 'tag tag-closed' : n <= 7 ? 'tag tag-soon' : 'tag tag-d';
+    dd.className = deadlineClass(n);
     if (n < 0) {
       const ics = el.querySelector<HTMLButtonElement>('[data-ics]');
       if (ics) ics.disabled = true;

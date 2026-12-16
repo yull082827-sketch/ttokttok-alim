@@ -167,6 +167,13 @@ export function todayKST(now: Date = new Date()): string {
   return k.toISOString().slice(0, 10);
 }
 
+/** 마감 표시 색. 3일 전~당일은 빨강, 4~7일 전은 주황, 그보다 멀면 초록 (화면마다 다르지 않게 여기서만 정한다) */
+export function deadlineClass(n: number): string {
+  if (n < 0) return 'tag tag-closed';
+  if (n <= 3) return 'tag tag-urgent';
+  return n <= 7 ? 'tag tag-soon' : 'tag tag-d';
+}
+
 export function deadlineLabel(kind: string, end: string | undefined, today: string): string {
   if (kind === 'range' && end) {
     const n = daysLeft(end, today);

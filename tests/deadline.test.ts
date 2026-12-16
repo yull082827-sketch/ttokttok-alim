@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDeadline, daysLeft, deadlineLabel } from '../src/lib/deadline.ts';
+import { parseDeadline, daysLeft, deadlineLabel, deadlineClass } from '../src/lib/deadline.ts';
 
 const T = '2026-12-15';
 // [원문, kind, start, end]
@@ -83,4 +83,12 @@ test('D-day 계산', () => {
   assert.equal(deadlineLabel('range', '2026-12-20', T), 'D-5');
   assert.equal(deadlineLabel('range', '2026-12-01', T), '마감됨');
   assert.equal(deadlineLabel('always', undefined, T), '상시');
+});
+
+test('마감 표시 색: 3일 전부터 당일까지만 빨강', () => {
+  assert.equal(deadlineClass(8), 'tag tag-d');
+  assert.equal(deadlineClass(7), 'tag tag-soon');
+  assert.equal(deadlineClass(4), 'tag tag-soon');
+  for (const n of [3, 2, 1, 0]) assert.equal(deadlineClass(n), 'tag tag-urgent');
+  assert.equal(deadlineClass(-1), 'tag tag-closed');
 });
