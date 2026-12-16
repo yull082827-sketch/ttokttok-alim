@@ -151,3 +151,12 @@ export function isForPeople(s: Service): boolean {
   if (!s.userType) return true;
   return /개인|가구/.test(s.userType);
 }
+
+/**
+ * 정부 원본에 섞여 들어온 시험용 자료인지.
+ * 이름만 보면 '임신테스트기 지원' 같은 진짜 지원금이 걸릴 수 있어, 이름과 본문이 둘 다 시험용일 때만 걸러낸다.
+ */
+export function isTestEntry(s: Pick<Service, 'name' | 'summary' | 'content' | 'howToApply'>): boolean {
+  if (!/테스트|시연|\btest\b/i.test(s.name)) return false;
+  return /테스트\s*(입니다|중)|\{\{.*?\}\}/.test([s.summary, s.content, s.howToApply].join('\n'));
+}

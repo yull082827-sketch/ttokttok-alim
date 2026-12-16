@@ -10,7 +10,7 @@
 //   저장하지 않고 실패로 끝낸다. 그러면 배포가 멈추고 어제 사이트가 그대로 남는다.
 // - 파일은 임시 파일에 쓴 뒤 rename 해서, 중간에 죽어도 반쯤 쓴 파일이 남지 않는다.
 import { readFile, writeFile, mkdir, rename, appendFile } from 'node:fs/promises';
-import { normalize, isForPeople } from './normalize.ts';
+import { normalize, isForPeople, isTestEntry } from './normalize.ts';
 import { todayKST } from '../src/lib/deadline.ts';
 import type { Service, DataMeta } from '../src/lib/types.ts';
 import { sampleRaw } from './sample.ts';
@@ -197,7 +197,9 @@ export async function build(source: 'api' | 'sample' | 'cache') {
   const dMap = byId(details);
   const cMap = byId(conds);
   const all: Service[] = list.map((r) => normalize(r, dMap.get(String(r['서비스ID'])), cMap.get(String(r['서비스ID'])), today));
-  const services = all.filter((s) => s.id && s.name && isForPeople(s));
+  const testEntries = all.filter(isTestEntry);
+  if (testEntries.length) console.log(`  시험용 자료 ${testEntries.length}건 제외: ${testEntries.map((s) => `${s.id} ${s.name}`).join(', ')}`);
+  const services = all.filter((s) => s.id && s.name && isForPeople(s) && !isTestEntry(s));
 
   // ── 품질 관문 ───────────────────────────────────────────────
   const detailRatio = services.length ? services.filter((s) => s.detailFetched).length / services.length : 0;
