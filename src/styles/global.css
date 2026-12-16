@@ -461,3 +461,33 @@ a.fld:hover {
   font-weight: 700;
 }
 
+
+/* ── 컴퓨터용 (1024px 부터) ─────────────────────────────── */
+@media (min-width: 1024px) {
+  h1 {
+    font-size: 1.9rem;
+  }
+  h2 {
+    font-size: 1.3rem;
+  }
+  .wrap {
+    padding: 0 32px;
+  }
+  .section {
+    margin: 48px 0;
+  }
+  /* 제목은 왼쪽, 내용은 오른쪽: 긴 글을 제목만 훑어 찾을 수 있게 한다 (상세·안내 페이지) */
+  .doc-row {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    column-gap: 32px;
+    align-content: start;
+  }
+  .doc-row > * {
+    grid-column: 2;
+  }
+  .doc-row > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+  }
+}

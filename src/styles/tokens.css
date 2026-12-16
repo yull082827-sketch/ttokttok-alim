@@ -27,3 +27,11 @@
   --maxw: 720px;
   color-scheme: light;
 }
+
+/* 컴퓨터용 배치는 폭 1024px 부터. 각 페이지의 @media (min-width: 1024px) 와 같은 값을 쓴다. 그보다 좁으면 휴대폰 배치 */
+@media (min-width: 1024px) {
+  :root {
+    --maxw: 1180px;
+    --header-h: 68px;
+  }
+}

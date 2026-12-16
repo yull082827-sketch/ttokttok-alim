@@ -75,6 +75,8 @@ import { u } from '../lib/site.ts';
   const boardEl = document.querySelector<HTMLElement>('[data-board]')!;
   const listEl = document.querySelector<HTMLUListElement>('[data-list]')!;
   const t = today();
+  // 컴퓨터 배치에서는 서류·메모가 오른쪽 칸이라 접어 두면 비어 보인다 → 펼쳐 둔다
+  const wide = matchMedia('(min-width: 1024px)');
   type Filter = SaveStatus | 'active' | 'all';
   let filter: Filter = (new URLSearchParams(location.search).get('tab') as Filter) || 'all';
 
@@ -137,7 +139,7 @@ import { u } from '../lib/site.ts';
   function checklist(s: SavedItem) {
     const done = s.todos.filter((x) => x.done).length;
     const total = s.todos.length;
-    const open = s.status === 'docs' ? 'open' : '';
+    const open = s.status === 'docs' || wide.matches ? 'open' : '';
     const ex = extra[s.id];
     const waiting = s.status !== 'interest' && !s.todosSeeded && ex === undefined;
     const items = s.todos
@@ -190,6 +192,7 @@ import { u } from '../lib/site.ts';
         : '';
 
     return `<li class="card item status-${s.status}" data-id="${esc(s.id)}">
+     <div class="item-main">
       <div class="item-top">
         <div>
           <h2 class="svc-title"><a class="plain" href="${href}">${esc(s.name)}</a></h2>
@@ -205,12 +208,15 @@ import { u } from '../lib/site.ts';
         ${applyLink}
       </div>
       ${ex && (ex.receiver || ex.contact) && s.status !== 'paid' ? `<p class="small muted where">${ex.receiver ? `접수: ${esc(ex.receiver)}` : ''}${ex.receiver && ex.contact ? ' · ' : ''}${ex.contact ? `문의: ${esc(ex.contact)}` : ''}</p>` : ''}
+     </div>
+     <div class="item-work">
       ${checklist(s)}
-      <details class="memo-box" ${s.memo ? 'open' : ''}>
+      <details class="memo-box" ${s.memo || wide.matches ? 'open' : ''}>
         <summary>메모</summary>
         <label class="sr-only" for="memo-${esc(s.id)}">메모</label>
         <textarea class="input memo" id="memo-${esc(s.id)}" data-memo rows="2" maxlength="2000" placeholder="예: 3/10 주민센터 방문, 받은 금액, 다음 신청 시기">${esc(s.memo)}</textarea>
       </details>
+     </div>
       <div class="item-foot">
         ${canIcs ? '<button type="button" class="btn btn-ghost" data-ics>마감일 캘린더에 추가</button>' : ''}
         <button type="button" class="btn btn-ghost" data-remove>찜 해제</button>
@@ -450,8 +456,11 @@ import { u } from '../lib/site.ts';
   .items {
     margin-top: 12px;
   }
-  :global(.item) {
+  :global(.item),
+  :global(.item-main),
+  :global(.item-work) {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
   :global(.item.status-paid) {
@@ -683,6 +692,63 @@ import { u } from '../lib/site.ts';
   @media (max-width: 380px) {
     :global(.step-label) {
       font-size: 0.74rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    /* 단계별 개수 6칸을 한 줄로 */
+    .board {
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      margin: 24px 0 20px;
+    }
+    .board :global(.board-cell),
+    .board :global(.board-cell.wide) {
+      grid-column: auto;
+      flex-direction: row;
+      gap: 10px;
+      min-height: 60px;
+    }
+    .board :global(.board-cell .num),
+    .board :global(.board-cell.wide .num) {
+      font-size: 1.35rem;
+    }
+    .board :global(.board-cell .lbl) {
+      font-size: 0.95rem;
+    }
+    .items {
+      gap: 20px;
+    }
+    /* 왼쪽: 단계와 다음 할 일 / 오른쪽: 서류 체크와 메모 */
+    .items :global(.item) {
+      grid-template-columns: minmax(0, 1fr) 420px;
+      grid-template-rows: auto 1fr;
+      gap: 12px 40px;
+      padding: 24px 28px;
+    }
+    .items :global(.item-main) {
+      align-content: start;
+      gap: 16px;
+    }
+    .items :global(.item-work) {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-content: start;
+      padding-left: 40px;
+      border-left: 1px solid var(--line);
+    }
+    .items :global(.item-work .check) {
+      border-top: 0;
+      padding-top: 0;
+    }
+    .items :global(.item-foot) {
+      justify-content: flex-start;
+      align-self: start;
+      margin: 0 0 0 -18px;
+    }
+    .items :global(.item.empty) {
+      display: block;
+      padding: 64px 16px;
     }
   }
 </style>

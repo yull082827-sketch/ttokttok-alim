@@ -92,6 +92,7 @@ const ld = {
       {s.summary && <p class="lead">{s.summary}</p>}
     </header>
 
+   <div class="side">
     <div class="actions">
       <button type="button" class="btn" data-save={s.id} data-name={s.name} data-agency={s.agency.name} data-kind={s.deadline.kind} data-end={s.deadline.end ?? ''} aria-pressed="false">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
@@ -132,8 +133,10 @@ const ld = {
     <p class="notice small">
       대상일 가능성이 있어요. <strong>최종 자격과 기한은 신청처에서 확인하세요.</strong>
     </p>
+   </div>
 
-    <section class="block">
+   <div class="body">
+    <section class="block doc-row">
       <h2>신청 기한</h2>
       <p class="pre">{s.deadlineRaw || '원문에 기한이 없어요. 문의처로 확인하세요.'}</p>
       {s.deadline.kind === 'unknown' && s.deadlineRaw && <p class="hint">기한 문장을 날짜로 바꿀 수 없어 원문 그대로 보여드려요.</p>}
@@ -141,7 +144,7 @@ const ld = {
 
     {
       (age || condLabels.length > 0 || s.conditions.hasIncome) && (
-        <section class="block">
+        <section class="block doc-row">
           <h2>데이터에 적힌 대상 조건</h2>
           <ul class="cond">
             {age && <li>나이: {age}</li>}
@@ -155,7 +158,7 @@ const ld = {
     {
       sections.map(([h, body]) =>
         body ? (
-          <section class="block">
+          <section class="block doc-row">
             <h2>{h}</h2>
             <p class="pre">{body}</p>
           </section>
@@ -166,7 +169,7 @@ const ld = {
     {
       docs.map(([h, list, mine]) =>
         list.length ? (
-          <section class="block">
+          <section class="block doc-row">
             <h2>{h}</h2>
             <ul>
               {list.map((d) => (
@@ -178,7 +181,7 @@ const ld = {
       )
     }
 
-    <section class="block">
+    <section class="block doc-row">
       <h2>접수·문의</h2>
       <dl class="info">
         {s.receiver && (<><dt>접수 기관</dt><dd>{s.receiver}</dd></>)}
@@ -197,7 +200,7 @@ const ld = {
       )
     }
 
-    <section class="block report" aria-labelledby="report-h">
+    <section class="block doc-row report" aria-labelledby="report-h">
       <h2 id="report-h">정보가 이상한가요?</h2>
       <p class="small muted">누르면 이 지원금 이름과 주소가 채워진 신고 양식(구글 폼, 새 창)이 열려요. 주민등록번호·계좌번호 같은 개인정보는 적지 마세요.</p>
       <p class="report-btns">
@@ -209,6 +212,7 @@ const ld = {
     <p class="small muted updated">
       데이터 갱신일 <time datetime={meta.dataDate}>{meta.dataDate}</time>{s.updatedAt && ` · 원문 수정일 ${s.updatedAt}`} · 서비스ID {s.id}
     </p>
+   </div>
   </article>
 <script>
   import { trackEvent, EVENTS } from '../../lib/analytics.ts';
@@ -429,5 +433,81 @@ const ld = {
     flex-wrap: wrap;
     gap: 8px;
     margin: 8px 0 0;
+  }
+
+  @media (min-width: 1024px) {
+    /* 왼쪽: 내용 / 오른쪽: 따라다니는 신청·찜 칸 */
+    article {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      grid-template-rows: auto 1fr;
+      column-gap: 56px;
+    }
+    .crumbs {
+      margin-bottom: 20px;
+    }
+    .head h1 {
+      font-size: 2.1rem;
+      letter-spacing: -0.02em;
+      margin: 14px 0 8px;
+    }
+    .lead {
+      font-size: 1.12rem;
+    }
+    .side {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
+      position: sticky;
+      top: calc(var(--header-h) + 24px);
+      padding: 20px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+    }
+    .actions {
+      margin: 0 0 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .apply {
+      order: -1;
+      grid-column: 1 / -1;
+      margin: 0;
+      min-height: 54px;
+      font-size: 1.08rem;
+    }
+    .actions [data-ics],
+    .no-date {
+      order: 1;
+      grid-column: 1 / -1;
+    }
+    .no-date {
+      padding: 2px 0 0;
+    }
+    .side .notice {
+      margin: 0;
+    }
+    .body {
+      grid-column: 1;
+    }
+    /* 상자를 겹겹이 쌓지 않고, 제목을 왼쪽에 둔 한 장짜리 문서로 */
+    .block {
+      margin: 0;
+      padding: 24px 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+    }
+    .block h2 {
+      margin: 0;
+      font-size: 1rem;
+      line-height: 1.6;
+      color: var(--text);
+    }
+    .updated {
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      margin-top: 0;
+    }
   }
 </style>

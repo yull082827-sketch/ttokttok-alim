@@ -29,6 +29,7 @@ const first = openItems
 
 <Layout title="지원금 찾기" active="list" description="정부·지자체 지원금을 분야·기관·마감일로 찾아보세요.">
   <h1 class="sr-only">지원금 찾기</h1>
+ <div class="finder">
   <form class="filters" role="search" data-filters>
     <label class="sr-only" for="q">지원금 검색</label>
     <div class="search">
@@ -36,6 +37,7 @@ const first = openItems
       <input class="input" id="q" type="search" placeholder="예: 월세, 출산, 취업" autocomplete="off" enterkeyhint="search" />
     </div>
 
+   <div class="side">
     <div class="mine-row" data-mine-row hidden>
       <label class="switch">
         <input type="checkbox" id="mine" />
@@ -48,7 +50,7 @@ const first = openItems
       <a href={u('/profile/')}>내 조건을 넣으면</a> 대상이 아닐 가능성이 큰 지원금을 걸러서 보여드려요.
     </p>
 
-    <div class="sr-only" id="field-label">분야</div>
+    <div class="sr-only side-label" id="field-label">분야</div>
     <div class="chips scroll" role="group" aria-labelledby="field-label" data-fields>
       <button type="button" class="chip" data-field="" aria-pressed="true">전체 분야</button>
       {meta.fields.map((f) => <button type="button" class={`chip fld-chip f-${fieldSlug(f)}`} data-field={f} aria-pressed="false">{f}</button>)}
@@ -56,7 +58,7 @@ const first = openItems
 
     <div class="row">
       <div>
-        <label class="sr-only" for="org">기관 유형</label>
+        <label class="sr-only side-label" for="org">기관 유형</label>
         <select class="input" id="org">
           <option value="">모든 기관</option>
           <option value="central">중앙부처 (전국)</option>
@@ -64,7 +66,7 @@ const first = openItems
         </select>
       </div>
       <div>
-        <label class="sr-only" for="sort">정렬</label>
+        <label class="sr-only side-label" for="sort">정렬</label>
         <select class="input" id="sort">
           <option value="deadline">마감 임박순</option>
           <option value="recent">최근 등록순</option>
@@ -73,12 +75,16 @@ const first = openItems
       </div>
     </div>
     <label class="check-row"><input type="checkbox" id="open" checked /> 마감된 지원금 숨기기</label>
+   </div>
   </form>
 
+  <div class="found">
   <h2 class="sr-only">검색 결과</h2>
   <p class="count" aria-live="polite" data-count><strong>{openItems.length.toLocaleString('ko-KR')}건</strong></p>
-  <ul class="list" data-results set:html={first}></ul>
+  <ul class="list results" data-results set:html={first}></ul>
   <nav class="pager" aria-label="페이지" data-pager></nav>
+  </div>
+ </div>
 <script>
   import { loadIndex, loadSearch, cardHTML, today, wireSaveButtons, esc } from '../lib/client.ts';
   import { searchNorm, queryWords, hits } from '../lib/search.ts';
@@ -315,8 +321,11 @@ const first = openItems
 </Layout>
 
 <style>
-  .filters {
+  .filters,
+  .side {
     display: grid;
+    /* 가로로 미는 분야 칩이 칸을 밀어 넓히지 않게 */
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
   .search {
@@ -395,5 +404,136 @@ const first = openItems
     content: '';
     flex: 1;
     border-top: 1px dashed var(--line-strong);
+  }
+
+  @media (min-width: 1024px) {
+    /* 왼쪽: 따라다니는 필터 / 오른쪽: 검색창과 결과 */
+    .finder {
+      display: grid;
+      grid-template-columns: 232px minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      column-gap: 48px;
+    }
+    .filters {
+      display: contents;
+    }
+    .search {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .search .input {
+      min-height: 56px;
+      font-size: 1.1rem;
+    }
+    .found {
+      grid-column: 2;
+      grid-row: 2;
+      min-width: 0;
+    }
+    .side {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      align-self: start;
+      position: sticky;
+      top: calc(var(--header-h) + 20px);
+      max-height: calc(100vh - var(--header-h) - 40px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      padding: 3px; /* 초점 테두리가 잘리지 않게 */
+      gap: 16px;
+    }
+    .side-label {
+      position: static;
+      width: auto;
+      height: auto;
+      clip: auto;
+      overflow: visible;
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-2);
+    }
+    #field-label {
+      margin-bottom: -10px;
+    }
+    .side .chips {
+      flex-direction: column;
+      align-items: stretch;
+      overflow: visible;
+      gap: 1px;
+      padding: 0;
+    }
+    .side .mine-row[data-no-profile] {
+      display: block;
+    }
+    .side .chip {
+      min-height: 35px;
+      padding: 4px 12px;
+      border-color: transparent;
+      border-radius: 8px;
+    }
+    .side .chip:hover {
+      background: var(--bg-sunk);
+    }
+    .side .chip[aria-pressed='true'] {
+      background: var(--fc-bg, var(--accent-soft));
+    }
+    .row {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .row .input {
+      min-height: 44px;
+      padding-block: 6px;
+    }
+    .count {
+      margin: 20px 0 10px;
+      font-size: 1.05rem;
+    }
+    /* 결과: 카드 대신 한 줄씩. 이름·요약 / 마감·분야 / 찜 */
+    .results {
+      gap: 0;
+      border-top: 1px solid var(--line-strong);
+    }
+    .results :global(.svc) {
+      grid-template-columns: minmax(0, 1fr) 208px 44px;
+      gap: 2px 24px;
+      padding: 18px 12px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .results :global(.svc:hover) {
+      background: var(--bg-sunk);
+    }
+    .results :global(.svc-title) {
+      font-size: 1.1rem;
+    }
+    .results :global(.svc-title a::after) {
+      border-radius: 0;
+    }
+    .results :global(.svc-sum) {
+      grid-column: 1;
+      margin: 4px 0 0;
+    }
+    .results :global(.svc-tags) {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
+    .results :global(.svc-save) {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
+    .results :global(.divider) {
+      margin: 20px 0 8px;
+    }
+    .results :global(.empty) {
+      margin-top: 20px;
+      padding: 56px 16px;
+    }
   }
 </style>

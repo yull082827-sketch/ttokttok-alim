@@ -172,4 +172,29 @@ const items = [{ field: '전체 분야', slug: 'all', count: cals.all }, ...cals
       grid-column: 1 / -1;
     }
   }
+  @media (min-width: 1024px) {
+    .two {
+      gap: 20px;
+      margin-top: 28px;
+    }
+    .two .card {
+      padding: 24px;
+    }
+    .cals {
+      grid-template-columns: 1fr 1fr;
+    }
+    .how {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .how li {
+      padding: 20px;
+      grid-template-rows: auto 1fr;
+      row-gap: 16px;
+    }
+    .how :global(.shot) {
+      grid-column: 1 / -1;
+      align-self: end;
+    }
+  }
 </style>

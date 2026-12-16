@@ -19,7 +19,7 @@ const { meta } = getData();
 
   <p class="notice"><strong>{DISCLAIMER}</strong></p>
 
-  <section class="section">
+  <section class="section doc-row">
     <h2>무엇을 하나요</h2>
     <p>
       {SITE_NAME}은 정부·지자체가 공개한 공공서비스(혜택) 정보를 매일 모아, 내 나이·지역·상황과 맞을 수 있는 지원금을 찾고, 찜한 지원금을 서류 준비부터 신청·지급 완료까지 단계별로 챙길 수 있게 돕는 무료 안내 서비스예요.
@@ -31,7 +31,7 @@ const { meta } = getData();
     </ul>
   </section>
 
-  <section class="section">
+  <section class="section doc-row">
     <h2>데이터 출처와 갱신</h2>
     <dl class="info">
       <dt>출처</dt>
@@ -44,7 +44,7 @@ const { meta } = getData();
     <p class="small muted">수집이 실패하면 전날 데이터를 그대로 보여줘요.</p>
   </section>
 
-  <section class="section" id="privacy">
+  <section class="section doc-row" id="privacy">
     <h2>개인정보 처리 안내</h2>
     <ul>
       <li><strong>수집하는 개인정보가 없어요.</strong> 회원가입·로그인이 없어요.</li>
@@ -61,14 +61,14 @@ const { meta } = getData();
     </ul>
   </section>
 
-  <section class="section">
+  <section class="section doc-row">
     <h2>이런 연락은 저희가 아니에요</h2>
     <p>
       지원금을 사칭한 문자 사기(스미싱)가 많아요. {SITE_NAME}은 <strong>문자로 링크를 보내지 않고</strong>, 개인정보나 앱 설치를 요구하지 않아요. "무조건 지급", "오늘까지 신청" 같은 문자의 링크는 누르지 마세요.
     </p>
   </section>
 
-  <section class="section" id="report">
+  <section class="section doc-row" id="report">
     <h2>오류 신고·문의</h2>
     <p>정보가 틀렸거나 마감일 해석이 이상하면 알려 주세요. 지원금 상세 페이지 아래의 <strong>"정보가 틀렸어요"</strong> 버튼으로 보내면 어떤 지원금인지 자동으로 채워져요.</p>
     <p><a class="btn btn-primary" href={reportFormUrl()} target="_blank" rel="noopener noreferrer">신고·문의 양식 열기<span class="sr-only"> (새 창, 구글 폼)</span></a></p>
@@ -112,5 +112,23 @@ const { meta } = getData();
   }
   li + li {
     margin-top: 6px;
+  }
+  @media (min-width: 1024px) {
+    .doc-row {
+      margin: 0;
+      padding: 32px 0;
+      border-top: 1px solid var(--line);
+      column-gap: 64px;
+      grid-template-columns: 220px minmax(0, 46em);
+    }
+    h1 + .notice {
+      margin-bottom: 32px;
+    }
+    .doc-row > ul {
+      margin: 0;
+    }
+    .info {
+      margin-top: 0;
+    }
   }
 </style>

@@ -6,8 +6,11 @@ import { SIDO_KEYS, SIGUNGU } from '../lib/region.ts';
 ---
 
 <Layout title="내 조건" active="profile" noindex>
+ <div class="prof">
+  <div class="intro">
   <h1>내 조건</h1>
   <p class="muted">고른 조건은 이 기기 브라우저에만 저장되고 어디에도 보내지 않아요. 모두 건너뛰어도 돼요.</p>
+  </div>
 
   <form class="card stack form" data-form novalidate>
     <div>
@@ -54,6 +57,7 @@ import { SIDO_KEYS, SIGUNGU } from '../lib/region.ts';
   </form>
 
   <p class="small muted note">조건이 맞아 보여도 "대상일 가능성이 있다"는 뜻이에요. 최종 자격은 신청처에서 확인하세요.</p>
+ </div>
 
   <script is:inline type="application/json" id="sigungu-data" set:html={JSON.stringify(SIGUNGU)} />
 <script>
@@ -136,6 +140,29 @@ import { SIDO_KEYS, SIGUNGU } from '../lib/region.ts';
   @media (max-width: 400px) {
     .grid2 {
       grid-template-columns: 1fr;
+    }
+  }
+  @media (min-width: 1024px) {
+    .prof {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      column-gap: 64px;
+    }
+    .form {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      margin: 0;
+      padding: 32px;
+    }
+    .form > * + * {
+      margin-top: 30px;
+    }
+    .form > div:first-child .input {
+      max-width: 220px;
+    }
+    .note {
+      margin-top: 8px;
     }
   }
 </style>

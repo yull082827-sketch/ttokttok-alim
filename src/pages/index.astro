@@ -9,6 +9,7 @@ const { meta } = getData();
 ---
 
 <Layout active="home">
+ <div class="home">
   <section class="hero">
     <h1>{SITE_TAGLINE}</h1>
     <p class="muted lead">
@@ -32,7 +33,7 @@ const { meta } = getData();
     </div>
   </section>
 
-  <section class="section" aria-labelledby="how-h">
+  <section class="section how" aria-labelledby="how-h">
     <h2 id="how-h">이렇게 써요</h2>
     <ol class="steps-intro">
       <li class="card"><strong>찾기</strong><span class="muted">나이, 사는 곳, 내 상황을 고르면 맞을 수 있는 지원금만 보여드려요.</span></li>
@@ -42,7 +43,14 @@ const { meta } = getData();
     </ol>
   </section>
 
-  <section class="section" aria-labelledby="field-h">
+  <section class="section find" aria-labelledby="field-h">
+    <form class="find-form" role="search" action={u('/list/')} method="get">
+      <label for="home-q">어떤 지원금을 찾으세요?</label>
+      <div class="find-row">
+        <input class="input" id="home-q" name="q" type="search" placeholder="예: 월세, 출산, 취업" autocomplete="off" />
+        <button class="btn btn-primary" type="submit">검색</button>
+      </div>
+    </form>
     <h2 id="field-h">분야별로 보기</h2>
     <ul class="chips fields">
       {meta.fields.map((f) => <li><a class={`chip fld fld-chip f-${fieldSlug(f)}`} href={u(`/list/?field=${encodeURIComponent(f)}`)}>{f}</a></li>)}
@@ -62,6 +70,7 @@ const { meta } = getData();
     <strong>비공식 안내 서비스예요.</strong> 여기 보이는 결과는 "대상일 가능성이 있어요"라는 뜻이고, 최종 자격은 신청처에서 확인해야 해요. 이 사이트는 개인정보를 묻거나 문자로 링크를 보내지 않아요.
     <a href={u('/about/')}>서비스 안내 보기</a>
   </aside>
+ </div>
 <script>
   import { loadSoon, cardHTML, today, wireSaveButtons, u, esc } from '../lib/client.ts';
   import { daysLeft } from '../lib/deadline.ts';
@@ -118,7 +127,7 @@ const { meta } = getData();
         .filter((it) => it.dk === 'range' && it.de && daysLeft(it.de, t) >= 0 && daysLeft(it.de, t) <= 7)
         .filter((it) => !mine || matchItem(it, p!, mine) !== 'no')
         .sort((a, b) => (a.de! < b.de! ? -1 : a.de! > b.de! ? 1 : 0))
-        .slice(0, 5);
+        .slice(0, 6); // 휴대폰은 5개, 컴퓨터(3칸 × 2줄)는 6개까지 보인다
       if (!soon.length) return;
       if (mine) document.querySelector('[data-soon-note]')!.textContent = '7일 안에 신청이 끝나는 지원금 중 내 조건과 맞을 수 있는 것만 모았어요.';
       document.querySelector<HTMLElement>('[data-soon]')!.innerHTML = soon
@@ -151,6 +160,14 @@ const { meta } = getData();
   .hero-cta {
     padding-inline: 22px;
     font-size: 1.02rem;
+  }
+  .find-form {
+    display: none;
+  }
+  @media (max-width: 1023.98px) {
+    [data-soon] :global(.svc:nth-child(6)) {
+      display: none;
+    }
   }
   .fields {
     list-style: none;
@@ -237,5 +254,104 @@ const { meta } = getData();
     flex-shrink: 0;
     font-size: 0.88rem;
     color: var(--accent-strong);
+  }
+
+  @media (min-width: 1024px) {
+    .home {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 460px;
+      column-gap: 72px;
+      align-items: center;
+    }
+    .home > * {
+      grid-column: 1 / -1;
+    }
+    .home > .hero {
+      grid-column: 1;
+      grid-row: 1;
+      padding: 24px 0;
+    }
+    .home > .find {
+      grid-column: 2;
+      grid-row: 1;
+      margin: 0;
+      padding: 28px;
+      border-radius: 20px;
+      background: var(--bg-sunk);
+    }
+    .hero h1 {
+      font-size: 2.6rem;
+      line-height: 1.28;
+      letter-spacing: -0.025em;
+      margin-bottom: 20px;
+    }
+    .lead {
+      font-size: 1.12rem;
+    }
+    .hero .btn-row {
+      margin: 28px 0 14px;
+    }
+    .hero .btn {
+      min-height: 52px;
+      padding-inline: 26px;
+      font-size: 1.05rem;
+    }
+    .find-form {
+      display: block;
+      margin-bottom: 26px;
+    }
+    .find-form label {
+      display: block;
+      margin-bottom: 10px;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    .find-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+    .find h2 {
+      font-size: 1rem;
+      color: var(--text-2);
+    }
+    .home > .notice {
+      margin-top: 8px;
+    }
+    [data-soon] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    [data-soon] :global(.svc) {
+      grid-template-rows: auto 1fr auto;
+    }
+    [data-soon] :global(.svc-sum) {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      align-self: start;
+    }
+    .steps-intro {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 32px;
+    }
+    /* 카드 대신 한 줄로 이어지는 순서로 보여준다 */
+    .steps-intro li {
+      padding: 16px 0 0;
+      border: 0;
+      border-top: 2px solid var(--accent);
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .steps-intro li strong {
+      font-size: 1.08rem;
+    }
+    .my {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 32px;
+      align-items: center;
+      padding: 20px 24px;
+    }
   }
 </style>

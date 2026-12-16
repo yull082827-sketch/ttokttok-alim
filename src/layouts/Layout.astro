@@ -16,6 +16,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 const nav = [
   { id: 'list', href: u('/list/'), label: '지원금 찾기' },
   { id: 'saved', href: u('/saved/'), label: '내 진행 관리' },
+  // 아래 셋은 컴퓨터 화면에서만 위 메뉴에 보인다 (휴대폰은 바닥글 링크)
+  { id: 'profile', href: u('/profile/'), label: '내 조건', desk: true },
+  { id: 'calendar', href: u('/calendar/'), label: '마감 알림', desk: true },
+  { id: 'about', href: u('/about/'), label: '서비스 안내', desk: true },
 ];
 ---
 
@@ -58,7 +62,7 @@ const nav = [
           <ul>
             {
               nav.map((n) => (
-                <li>
+                <li class:list={{ desk: n.desk }}>
                   <a href={n.href} aria-current={active === n.id ? 'page' : undefined}>
                     {n.label}
                     {n.id === 'saved' && <span class="nav-count" data-saved-count hidden />}
@@ -175,6 +179,9 @@ const nav = [
     box-shadow: inset 0 -2px 0 var(--accent);
     border-radius: 0;
   }
+  .desk {
+    display: none;
+  }
   .nav-count {
     min-width: 20px;
     height: 20px;
@@ -216,6 +223,43 @@ const nav = [
     nav a {
       padding: 0 8px;
       font-size: 0.9rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .header-in {
+      min-height: var(--header-h);
+      flex-wrap: nowrap;
+    }
+    .brand {
+      font-size: 1.2rem;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+    }
+    .desk {
+      display: block;
+    }
+    nav a {
+      padding: 0 16px;
+      font-size: 1rem;
+    }
+    main {
+      padding-top: 40px;
+      padding-bottom: 72px;
+    }
+    .site-footer .wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 64px;
+    }
+    .site-footer p {
+      grid-column: 1;
+      max-width: 46em;
+    }
+    .site-footer .footer-links {
+      grid-column: 2;
+      grid-row: 1;
     }
   }
 </style>
