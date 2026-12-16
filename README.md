@@ -32,7 +32,7 @@ npm run preview    # http://localhost:4321
 - `scripts/fetch.ts` 수집, `normalize.ts` 스키마 변환, `ensure-data.ts` index/search/meta 생성, `calendar.ts` 분야별 .ics
 - `src/lib/deadline.ts` 신청기한 해석(F-06), `match.ts` 조건·지역 매칭(F-02, F-03), `ics.ts` 캘린더(F-09, F-11), `store.ts` localStorage
 - `src/pages/` P1~P7 화면
-- `.github/workflows/daily.yml` 매일 06:00 KST 수집 → 빌드 → GitHub Pages 배포
+- `.github/workflows/daily.yml` 하루 4회(06·12·18·24시 KST) 수집 → 빌드 → GitHub Pages 배포. 링크 점검·리포트·운영 로그는 06시에만
 - 운영 체계(팀별 한 줄 보고, 결정 요청서, 경보 등급, 되돌리기·키 유출 대응): [OPERATIONS.md](OPERATIONS.md)
 
 ## 배포 (GitHub Pages)

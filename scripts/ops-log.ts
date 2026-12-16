@@ -190,7 +190,8 @@ export async function collect(): Promise<OpsStats> {
     date,
     dataDate: report?.dataDate ?? '?',
     count: report?.count ?? services.length,
-    prevCount: report?.prevCount ?? null,
+    // 하루치 비교: 전날 리포트 시점 건수 (없으면 직전 배포본 건수)
+    prevCount: prevOps?.count ?? report?.prevCount ?? null,
     unknownRatio: report?.unknownDeadlineRatio ?? 0,
     prevUnknownRatio: prevOps?.unknownRatio ?? null,
     added: d ? d.added.length : null,

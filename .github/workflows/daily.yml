@@ -1,4 +1,6 @@
-# 매일 06:00 KST(21:00 UTC) 수집 → 검증 → 빌드 → GitHub Pages 배포 → 점검 리포트
+# 하루 4회(06·12·18·24시 KST) 수집 → 검증 → 빌드 → GitHub Pages 배포 (결정 #8)
+#   06시 실행(과 수동·코드 변경 실행)만 신청 링크 점검·점검 리포트·운영 한 줄 보고까지 한다 = "리포트 실행".
+#   12·18·24시는 데이터만 새로 받아 배포한다. 하루치 비교 기준은 dist/daily-base.json 으로 이어 간다.
 #
 # 처음 한 번 설정 (저장소 Settings):
 #   Secrets and variables → Actions
@@ -14,14 +16,16 @@
 #   다음 실행이 성공하면 열린 실패 이슈에 "복구됨" 댓글을 달고 닫는다.
 #   알림 테스트: Actions → daily → Run workflow → test_alert 에서 failure 또는 drop 선택.
 #
-# 리포트: 성공·실패 모두 reports/YYYY-MM-DD.md 로 저장소에 커밋한다 ([skip ci] 라 다시 실행되지 않음).
+# 리포트: 리포트 실행의 성공과 모든 실행의 실패를 reports/YYYY-MM-DD.md 로 저장소에 커밋한다 ([skip ci] 라 다시 실행되지 않음).
 #   매일 커밋이 생기므로 "60일간 활동이 없으면 예약 실행 중지" 규칙에도 걸리지 않는다.
 name: daily
 
 on:
   schedule:
     # 정부 데이터가 05시 전후에 갱신되므로 그 뒤에 받는다. GitHub 예약은 수십 분 늦을 수 있음
+    # 06시(21 UTC)가 리포트 실행. 이 문자열을 아래 FULL 판정에서 쓰므로 바꾸면 같이 바꿀 것
     - cron: '0 21 * * *'
+    - cron: '0 3,9,15 * * *'
   workflow_dispatch:
     inputs:
       test_alert:
@@ -29,6 +33,10 @@ on:
         type: choice
         default: none
         options: [none, failure, drop]
+      light_run:
+        description: '12·18·24시처럼 수집·배포만 (리포트·운영 로그 없이) 시험'
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -43,7 +51,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      full: ${{ env.FULL }}
     env:
+      FULL: ${{ (github.event_name != 'schedule' && inputs.light_run != true) || github.event.schedule == '0 21 * * *' }}
       SITE_URL: ${{ vars.SITE_URL }}
       BASE_PATH: ${{ vars.BASE_PATH }}
       CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
@@ -82,8 +93,11 @@ jobs:
           echo "PREV_COUNT=$PREV" >> "$GITHUB_ENV"
           echo "이전 건수: $PREV"
           mkdir -p data
-          curl -fsS --max-time 30 "$BASE/snapshot.json" -o data/prev-snapshot.json || { rm -f data/prev-snapshot.json; echo "어제 목록 없음 (리포트의 신규·수정·삭제는 비교 불가)"; }
-          curl -fsS --max-time 20 "$BASE/ops-stats.json" -o data/prev-ops.json || rm -f data/prev-ops.json
+          curl -fsS --max-time 30 "$BASE/snapshot.json" -o data/dl-snapshot.json || { rm -f data/dl-snapshot.json; echo "배포본 목록 없음"; }
+          curl -fsS --max-time 20 "$BASE/ops-stats.json" -o data/dl-ops.json || rm -f data/dl-ops.json
+          curl -fsS --max-time 30 "$BASE/daily-base.json" -o data/dl-base.json || { rm -f data/dl-base.json; echo "하루치 비교 기준 없음 (이번 리포트 실행에서 만들어짐)"; }
+          # 리포트의 신규·수정·삭제는 "전날 리포트 시점"과 비교한다 (하루 여러 번 수집해도 빠짐·중복 없음)
+          node scripts/daily-base.ts prepare data/dl-base.json data/dl-snapshot.json data/dl-ops.json
 
       - name: 공공데이터 수집·검증
         env:
@@ -93,6 +107,7 @@ jobs:
           node scripts/fetch.ts 2> >(tee out/fetch-err.log >&2)
 
       - name: 신청 링크 점검 (실패해도 배포는 계속)
+        if: env.FULL == 'true'
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/check-links.ts
@@ -117,15 +132,23 @@ jobs:
           test -f dist/sw.js
 
       - name: 점검 리포트 작성
+        if: env.FULL == 'true'
         run: node scripts/report.ts
 
       # 팀별 한 줄 보고 재료 (report 작업에서 보안 알림·이슈 현황과 합쳐 운영 로그에 올린다)
       - name: 운영 로그 재료
+        if: env.FULL == 'true'
         run: |
           node scripts/ops-log.ts collect reports/ops.json
           cp reports/ops.json dist/ops-stats.json
 
-      - uses: actions/upload-artifact@v7
+      - name: 하루치 비교 기준 올리기
+        run: |
+          if [ "$FULL" = true ]; then MODE=full; else MODE=light; [ -f data/dl-ops.json ] && cp data/dl-ops.json dist/ops-stats.json; fi
+          node scripts/daily-base.ts publish "$MODE" data/dl-base.json dist/snapshot.json reports/ops.json dist/daily-base.json
+
+      - if: env.FULL == 'true'
+        uses: actions/upload-artifact@v7
         with:
           name: report
           path: reports/
@@ -185,11 +208,13 @@ jobs:
       OWNER: ${{ github.repository_owner }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - if: needs.build.outputs.full == 'true'
+        uses: actions/download-artifact@v8
         with:
           name: report
           path: new-report/
       - name: 전체 실행 시간 채우고 커밋
+        if: needs.build.outputs.full == 'true'
         run: |
           mkdir -p reports
           F="reports/$(ls new-report | head -1)"
@@ -208,6 +233,7 @@ jobs:
           node-version: 24
       # 매뉴얼의 "매일 한 줄 보고": 이번 달 운영 로그 이슈에 댓글로 남긴다. 긴급·높음이 있을 때만 운영자를 부른다
       - name: 운영 한 줄 보고
+        if: needs.build.outputs.full == 'true'
         continue-on-error: true
         run: |
           R="$GITHUB_REPOSITORY"
