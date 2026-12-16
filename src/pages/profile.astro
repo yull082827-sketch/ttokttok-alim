@@ -58,6 +58,7 @@ import { SIDO_KEYS, SIGUNGU } from '../lib/region.ts';
   <script is:inline type="application/json" id="sigungu-data" set:html={JSON.stringify(SIGUNGU)} />
 <script>
   import { getProfile, setProfile } from '../lib/store.ts';
+  import { trackEvent, EVENTS } from '../lib/analytics.ts';
   import { u, toast } from '../lib/client.ts';
 
   const form = document.querySelector<HTMLFormElement>('[data-form]')!;
@@ -94,6 +95,7 @@ import { SIDO_KEYS, SIGUNGU } from '../lib/region.ts';
     age.removeAttribute('aria-invalid');
     const chips = [...form.querySelectorAll<HTMLInputElement>('input[name=chips]:checked')].map((c) => c.value);
     setProfile({ age: n, sido: sido.value || undefined, sigungu: sgg.value || undefined, chips });
+    trackEvent(EVENTS.profileDone);
     location.href = u('/list/?mine=1');
   });
 

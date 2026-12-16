@@ -10,7 +10,7 @@ export const DATA_SOURCE = '행정안전부 대한민국 공공서비스(혜택)
  * 페이지 <meta> 와 public/_headers(실제 HTTP 헤더, Cloudflare Pages·Netlify 용)에 같은 값이 들어간다. 테스트가 둘이 같은지 확인한다.
  */
 export const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'";
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ttokttok-alim.goatcounter.com; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'";
 
 export const DATA_SOURCE_URL = 'https://www.data.go.kr/data/15113968/openapi.do';
 

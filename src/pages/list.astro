@@ -85,6 +85,8 @@ const first = openItems
   import { getProfile, getSaved } from '../lib/store.ts';
   import { hasProfile, matchItem, profileCodes, CHIPS } from '../lib/match.ts';
   import { daysLeft } from '../lib/deadline.ts';
+  import { trackEvent, EVENTS } from '../lib/analytics.ts';
+  let lastEmptyQ = ''; // 같은 검색어로 다시 그릴 때 중복 집계하지 않음 (검색어 자체는 보내지 않는다)
   import type { IndexItem } from '../lib/types.ts';
 
   const PER = 20;
@@ -220,6 +222,10 @@ const first = openItems
       (state.mine && checkCount ? ` <span class="muted small">(조건 정보가 없어 확인이 필요한 ${checkCount.toLocaleString('ko-KR')}건 포함)</span>` : '');
 
     if (!rows.length) {
+      if (state.q && state.q !== lastEmptyQ) {
+        lastEmptyQ = state.q;
+        trackEvent(EVENTS.searchEmpty);
+      }
       results.innerHTML = `<li class="card empty">조건에 맞는 지원금이 없어요.<br />${
         state.q ? `"${esc(state.q)}" 대신 다른 낱말로 찾아보거나 ` : ''
       }필터를 줄여 보세요.</li>`;

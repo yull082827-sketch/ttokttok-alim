@@ -97,7 +97,7 @@ export function buildLines(s: OpsStats, g: GhInfo): Line[] {
       team: '데이터분석팀',
       status: worse ? '이상' : '정상',
       grade: worse ? '보통' : undefined,
-      text: `${diff}, ${ur}${worse ? ' → 새 원문 형식을 모아 개발팀에 전달' : ''}. 퍼널·방문자는 확인 불가 (통계 도구 결정 대기)`,
+      text: `${diff}, ${ur}${worse ? ' → 새 원문 형식을 모아 개발팀에 전달' : ''}. 퍼널·방문자는 GoatCounter 화면(ttokttok-alim.goatcounter.com)에서 확인 (자동 집계 전)`,
     });
   }
 
@@ -131,7 +131,7 @@ export function buildLines(s: OpsStats, g: GhInfo): Line[] {
   });
 
   // 수익전담팀
-  L.push({ team: '수익전담팀', status: '확인 불가', text: '방문자 추이는 통계 도구 결정 대기. 광고 없음 (출시 후 1~2달 무광고 원칙)' });
+  L.push({ team: '수익전담팀', status: '확인 불가', text: '방문자 추이는 GoatCounter 화면에서 확인 (자동 집계 전). 광고 없음 (출시 후 1~2달 무광고 원칙)' });
 
   return L;
 }

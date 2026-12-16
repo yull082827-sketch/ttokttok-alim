@@ -201,6 +201,7 @@ const ld = {
     </p>
   </article>
 <script>
+  import { trackEvent, EVENTS } from '../../lib/analytics.ts';
   import { wireSaveButtons, downloadIcs, toast, detailUrl, isNew, today } from '../../lib/client.ts';
   import { isSaved, getSaved, setStatus, nextStatus, seedTodos, STATUS_LABEL, STATUS_ORDER, NEXT_BUTTON, CONSENT_TODO } from '../../lib/store.ts';
   import { daysLeft, deadlineLabel } from '../../lib/deadline.ts';
@@ -264,7 +265,9 @@ const ld = {
   el.querySelector('[data-ics]')?.addEventListener('click', () => {
     downloadIcs([{ id: d.id!, name: d.name!, end: d.end!, summary: d.summary, howToApply: d.how, url: detailUrl(d.id!) }], `마감-${d.id}.ics`);
     toast('캘린더 파일을 내려받았어요. 열면 캘린더에 추가돼요.');
+    trackEvent(EVENTS.calendar);
   });
+  el.querySelector('a.apply')?.addEventListener('click', () => trackEvent(EVENTS.apply));
 
   el.querySelector('[data-share]')!.addEventListener('click', async () => {
     const when = d.kind === 'range' && d.end ? `${d.end} 마감` : deadlineLabel(d.kind!, d.end, t);

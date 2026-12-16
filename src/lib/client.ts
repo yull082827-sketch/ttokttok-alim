@@ -1,5 +1,6 @@
 // 브라우저 공용 도우미: 데이터 불러오기, 카드 그리기, 찜 버튼, 알림 토스트, .ics 내려받기
 import type { IndexItem, DataMeta } from './types.ts';
+import { trackEvent, EVENTS } from './analytics.ts';
 import { todayKST, daysLeft, deadlineLabel } from './deadline.ts';
 import { getSaved, toggleSaved, STATUS_LABEL, type SavedItem } from './store.ts';
 import { buildIcs, type IcsEvent } from './ics.ts';
@@ -123,6 +124,7 @@ export function wireSaveButtons(onChange?: () => void) {
       const label = b.querySelector('[data-save-label]');
       if (label) label.textContent = now ? '찜함' : '찜하기';
     });
+    if (now) trackEvent(EVENTS.save);
     toast(now ? '찜했어요. 내 진행 관리에서 서류 준비부터 챙길 수 있어요.' : '찜을 해제했어요.');
     onChange?.();
   });

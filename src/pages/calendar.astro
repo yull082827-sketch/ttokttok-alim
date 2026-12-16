@@ -104,9 +104,11 @@ const items = [{ field: '전체 분야', slug: 'all', count: cals.all }, ...cals
   <p class="notice small">캘린더 일정은 신청기한 문장을 해석해 만든 거예요. 해석이 틀릴 수 있으니 최종 기한은 신청처에서 확인하세요. "상시", "예산 소진 시"처럼 마감일이 없는 지원금은 일정이 만들어지지 않아요.</p>
 <script>
   import { toast } from '../lib/client.ts';
+  import { trackEvent, EVENTS } from '../lib/analytics.ts';
   document.addEventListener('click', async (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-copy]');
     if (!b) return;
+    trackEvent(EVENTS.calendar);
     try {
       await navigator.clipboard.writeText(b.dataset.copy!);
       toast('캘린더 주소를 복사했어요.');

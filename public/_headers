@@ -1,7 +1,7 @@
 # 실제 HTTP 보안 헤더. Cloudflare Pages·Netlify 가 읽는다 (GitHub Pages 는 이 파일을 무시하고, 페이지 <meta> CSP 만 적용된다).
 # CSP 값은 src/lib/site.ts 의 CSP 와 같아야 한다 (tests/headers.test.ts 가 확인).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ttokttok-alim.goatcounter.com; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()

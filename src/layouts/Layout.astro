@@ -94,6 +94,8 @@ const nav = [
     </footer>
     <script>
       import { getSaved } from '../lib/store.ts';
+      import { trackPageview } from '../lib/analytics.ts';
+      trackPageview();
       const paint = () => {
         const n = Object.keys(getSaved()).length;
         document.querySelectorAll<HTMLElement>('[data-saved-count]').forEach((el) => {
