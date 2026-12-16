@@ -1,0 +1,67 @@
+[
+  {
+    "url": "http://fresh.haccp.or.kr/",
+    "code": "DNS",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "http://total.kcomwel.or.kr/",
+    "code": "DNS",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "http://www.k-startup.go.kr/edu",
+    "code": "404",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "https://manguripark.or.kr/sub/sub05_01.php",
+    "code": "404",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "https://share.siheung.go.kr/index.do",
+    "code": "404",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "https://www.dangjin.go.kr/narae",
+    "code": "404",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "https://www.djbea.or.kr/biz/index.do",
+    "code": "404",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "https://www.iksan.go.kr/reserve/index.iksan",
+    "code": "404",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "https://www.jcon.or.kr/board/index.php",
+    "code": "404",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "https://www.seongnam.go.kr/city/1001993/11321/contents.do",
+    "code": "404",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "https://www.seoulmomcare.com/main/main.do",
+    "code": "404",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "https://www.songpagongdanpark.or.kr/user/parkingInfo/fee",
+    "code": "DNS",
+    "checkedAt": "2026-12-16"
+  },
+  {
+    "url": "https://yw.jnmc.or.kr/M000251/S001/fw/edu/list.do?bdRoom=1",
+    "code": "DNS",
+    "checkedAt": "2026-12-16"
+  }
+]

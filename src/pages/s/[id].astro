@@ -3,6 +3,7 @@
 import Layout from '../../layouts/Layout.astro';
 import { getData } from '../../lib/data.server.ts';
 import { u, SITE_NAME, reportFormUrl } from '../../lib/site.ts';
+import { applyLink } from '../../lib/apply-link.ts';
 import { fieldSlug } from '../../lib/fields.ts';
 import type { Service } from '../../lib/types.ts';
 
@@ -34,7 +35,7 @@ const age =
   s.conditions.ageMin != null || s.conditions.ageMax != null
     ? `${s.conditions.ageMin != null ? `만 ${s.conditions.ageMin}세` : ''} ~ ${s.conditions.ageMax != null ? `만 ${s.conditions.ageMax}세` : ''}`.trim()
     : '';
-const applyHref = s.applyUrl || s.detailUrl;
+const { href: applyHref, replaced: applyReplaced } = applyLink(s);
 const reportTarget = { id: s.id, name: s.name, url: new URL(Astro.url.pathname, Astro.site).toString() };
 const desc = `${s.name}: ${s.summary && s.summary !== s.name ? s.summary + ' · ' : ''}${s.agency.name} · 신청기한: ${s.deadlineRaw || '확인 필요'}`
   .replace(/\s+/g, ' ')
@@ -111,13 +112,14 @@ const ld = {
       {
         applyHref && (
           <a class="btn btn-primary apply" href={applyHref} target="_blank" rel="noopener noreferrer">
-            공식 사이트에서 신청
+            {applyReplaced ? '정부24에서 신청 방법 보기' : '공식 사이트에서 신청'}
             <span class="sr-only">(새 창)</span>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
           </a>
         )
       }
     </div>
+    {applyReplaced && <p class="hint small muted">신청 사이트 주소가 지금 열리지 않아 정부24 안내로 연결해요. 신청이 막히면 아래 문의처로 확인하세요.</p>}
 
     <section class="progress card" data-progress hidden aria-live="polite">
       <div class="progress-head">

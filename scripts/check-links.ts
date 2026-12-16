@@ -18,7 +18,7 @@ const UA = 'Mozilla/5.0 (compatible; ttokttok-link-check/1.0)';
 
 export type LinkResult = { url: string; status: 'ok' | 'broken' | 'uncertain'; code: string; ids: string[]; names: string[] };
 
-async function probe(url: string): Promise<{ status: LinkResult['status']; code: string }> {
+export async function probe(url: string): Promise<{ status: LinkResult['status']; code: string }> {
   let u: URL;
   try {
     u = new URL(url);

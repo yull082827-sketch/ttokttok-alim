@@ -9,6 +9,7 @@
     "renormalize": "node scripts/fetch.ts --from-cache",
     "calendar": "node scripts/calendar.ts",
     "prepare-data": "node --env-file-if-exists=.env scripts/fetch.ts && node scripts/calendar.ts",
+    "dead-links": "node scripts/confirm-dead-links.ts",
     "dev": "astro dev",
     "build": "node scripts/ensure-data.ts && node scripts/calendar.ts && astro build",
     "preview": "astro preview",

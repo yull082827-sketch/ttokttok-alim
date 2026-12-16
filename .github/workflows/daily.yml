@@ -218,7 +218,7 @@ jobs:
         if: needs.build.outputs.full == 'true'
         run: |
           mkdir -p reports
-          F="reports/$(ls new-report | head -1)"
+          F="reports/$(cd new-report && ls *.md | sort | tail -1)" # 가장 최근 날짜
           mv new-report/*.md reports/
           START=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
           SEC=$(( $(date -u +%s) - $(date -u -d "$START" +%s) ))
