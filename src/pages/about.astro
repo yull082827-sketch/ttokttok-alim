@@ -2,7 +2,7 @@
 // P7 안내
 import Layout from '../layouts/Layout.astro';
 import { getData } from '../lib/data.server.ts';
-import { SITE_NAME, DISCLAIMER, DATA_SOURCE, DATA_SOURCE_URL, u } from '../lib/site.ts';
+import { SITE_NAME, DISCLAIMER, DATA_SOURCE, DATA_SOURCE_URL, u, reportFormUrl } from '../lib/site.ts';
 
 // 문의 메일은 빌드 환경값으로만 받는다 (.env 의 CONTACT_EMAIL, 배포 때는 저장소 Variables).
 // 없거나 형식이 틀리면 가짜 주소 대신 버튼을 숨긴다.
@@ -51,6 +51,7 @@ const { meta } = getData();
       <li>내가 고른 조건(나이·지역·상황), 찜, 진행 상태, 메모는 <strong>이 기기의 브라우저 저장소(localStorage)에만</strong> 저장되고 서버로 보내지 않아요.</li>
       <li>주민등록번호·계좌번호·소득 금액·연락처를 묻지 않아요. 앱 설치를 요구하지 않아요.</li>
       <li>쿠키와 광고 추적을 쓰지 않아요.</li>
+      <li><strong>신고·문의 양식</strong>은 구글 폼이라 구글에 저장돼요. 이메일은 답변을 원할 때만 적고, 처리 후 3개월 안에 지워요. 개인정보(주민등록번호·계좌번호·소득)는 적지 마세요. 실수로 적힌 것은 확인하는 즉시 지워요.</li>
       <li>
         <strong>방문 통계</strong>: 어떤 페이지가 많이 쓰이는지 알기 위해 쿠키 없는 통계 도구 <a href="https://www.goatcounter.com" target="_blank" rel="noopener noreferrer">GoatCounter</a>에 보내는 정보는 이것뿐이에요.
         본 페이지 주소(검색어·조건이 담긴 뒷부분은 빼고), 페이지 제목, 다른 사이트에서 왔다면 그 사이트 이름, 화면 너비, 그리고 "조건 입력 완료·찜·캘린더 추가·신청 버튼 누름·검색 결과 없음"이 일어났다는 사실이에요.
@@ -69,15 +70,16 @@ const { meta } = getData();
 
   <section class="section" id="report">
     <h2>오류 신고·문의</h2>
-    <p>정보가 틀렸거나 마감일 해석이 이상하면 알려 주세요. 지원금 이름이나 주소를 함께 보내 주시면 빨리 고칠 수 있어요.</p>
+    <p>정보가 틀렸거나 마감일 해석이 이상하면 알려 주세요. 지원금 상세 페이지 아래의 <strong>"정보가 틀렸어요"</strong> 버튼으로 보내면 어떤 지원금인지 자동으로 채워져요.</p>
+    <p><a class="btn btn-primary" href={reportFormUrl()} target="_blank" rel="noopener noreferrer">신고·문의 양식 열기<span class="sr-only"> (새 창, 구글 폼)</span></a></p>
     {
       contact ? (
         <p data-contact data-u={rev(cUser)} data-d={rev(cDomain)} data-s={`[${SITE_NAME}] 오류 신고`}>
-          <a class="btn" href="#report" data-mail>메일로 알리기</a>
+          <a class="btn" href="#report" data-mail>메일로 알리기</a> 
           <span class="small muted" data-addr>{cUser} [골뱅이] {cDomain.replace(/\./g, ' [점] ')}</span>
         </p>
       ) : (
-        <p class="notice small">오류 신고 창구를 준비하고 있어요.</p>
+        null
       )
     }
     <p class="small muted">지원금 자격·신청 문의는 각 지원금의 문의처나 정부민원안내콜센터(국번 없이 110)로 해 주세요.</p>

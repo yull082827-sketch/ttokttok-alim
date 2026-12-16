@@ -126,7 +126,8 @@ jobs:
           # 하위 경로 배포에서 '/repo' 뒤에 / 가 빠진 주소(예: /reposw.js)가 없는지
           if [ -n "$BASE_PATH" ] && [ "$BASE_PATH" != "/" ]; then
             B="${BASE_PATH%/}"
-            BAD=$(grep -rhoE "${B}[^/\"'\`<>?#) ][A-Za-z0-9._-]*" dist --include='*.js' --include='*.html' | sort -u | head -5 || true)
+            # 앞이 / 인 것(//ttokttok-alim.goatcounter.com 같은 다른 도메인)은 하위 경로가 아니므로 뺀다
+            BAD=$(grep -rhoE "(^|[^/A-Za-z0-9.-])${B}[^/\"'\`<>?#) ][A-Za-z0-9._-]*" dist --include='*.js' --include='*.html' | sort -u | head -5 || true)
             if [ -n "$BAD" ]; then echo "::error::하위 경로 뒤에 / 가 빠진 주소: $BAD"; exit 1; fi
           fi
           test -f dist/sw.js

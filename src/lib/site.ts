@@ -19,3 +19,17 @@ export function u(path: string): string {
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   return base + (path.startsWith('/') ? path : '/' + path);
 }
+
+// 오류 신고 (결정 #7: 구글 폼). 상세 페이지에서 지원금 이름·ID·주소와 신고 종류를 미리 채워 연다.
+// entry 번호는 폼 질문의 고유 번호다. 폼에서 질문을 지우고 다시 만들면 번호가 바뀌니 tests/report-form.test.ts 와 함께 고칠 것.
+export const REPORT_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSerLtDXVStlrfXSop6iZO5zhiOblx8YIooGGl7Qi4NHDOIJEg/viewform';
+const RF_KIND = 'entry.276769699'; // 어떤 내용인가요? (객관식, 보기 글자와 정확히 같아야 선택됨)
+const RF_TARGET = 'entry.1971507881'; // 지원금 이름 또는 페이지 주소
+export const REPORT_KINDS = { wrong: '지원금 정보가 틀려요', link: '신청 링크가 안열려요' } as const;
+
+export function reportFormUrl(kind?: keyof typeof REPORT_KINDS, target?: { id: string; name: string; url: string }): string {
+  const q = new URLSearchParams({ usp: 'pp_url' });
+  if (kind) q.set(RF_KIND, REPORT_KINDS[kind]);
+  if (target) q.set(RF_TARGET, `${target.name} (서비스ID ${target.id}) ${target.url}`);
+  return `${REPORT_FORM}?${q}`;
+}
