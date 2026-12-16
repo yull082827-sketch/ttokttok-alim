@@ -152,6 +152,6 @@
 | 위험 | 상태 | 내용 |
 |---|---|---|
 | 주소 변경 | 조치함 | Variables SITE_URL=https://ttokttokalim.kr, BASE_PATH=/ 로 바꿔 다시 배포. 주요 페이지·데이터 파일 13개 200, canonical·sitemap·robots·신고 폼 주소·통계 모두 새 주소. robots.txt 가 이제 도메인 루트라 검색엔진이 실제로 읽음 |
-| HTTPS 강제 꺼짐 | **사용자 조치 필요** | 인증서는 승인됨(2027-03-16 만료, 자동 갱신). 하지만 Enforce HTTPS 가 꺼져 http:// 로도 그대로 열리고, 옛 github.io 주소는 http://ttokttokalim.kr 로 넘어감 → Settings → Pages → Enforce HTTPS 켜기 |
+| HTTPS 강제 | 조치함 (12-16) | Enforce HTTPS 켬. http:// 주소는 모두 https 로 301 이동. 옛 github.io 주소는 http://ttokttokalim.kr 로 한 번 갔다가 다시 https 로 가는 두 단계 이동이지만 결국 https 로 열림 (GitHub 쪽 동작, 바꿀 수 없음). 인증서 2027-03-16 만료, 자동 갱신 |
 | 옛 주소 사용자 | 확인됨 | 옛 github.io 주소는 새 주소로 301 이동(캘린더 구독 .ics 포함). 단 찜·내 조건은 브라우저가 주소별로 따로 저장해서 옛 주소에서 저장한 것은 새 주소에 안 보임 (내보내기→가져오기로 옮길 수 있음) |
 | 도메인 만료·사칭 | **사용자 조치 필요** | 등록업체에서 자동 갱신과 계정 2단계 인증 확인. GitHub 쪽 도메인 소유 인증은 완료(verified) 라 다른 저장소가 이 도메인을 가로채지 못함 |
