@@ -4,8 +4,11 @@ import Layout from '../layouts/Layout.astro';
 import { getData } from '../lib/data.server.ts';
 import { SITE_TAGLINE, u } from '../lib/site.ts';
 import { fieldSlug } from '../lib/fields.ts';
+import { getGuides } from '../lib/guides.server.ts';
+import { homeGuides } from '../lib/guides.ts';
 
 const { meta } = getData();
+const guides = homeGuides(await getGuides());
 ---
 
 <Layout active="home">
@@ -58,6 +61,28 @@ const { meta } = getData();
       {meta.fields.map((f) => <li><a class={`chip fld fld-chip f-${fieldSlug(f)}`} href={u(`/list/?field=${encodeURIComponent(f)}`)}>{f}</a></li>)}
     </ul>
   </section>
+
+  {
+    guides.length > 0 && (
+      <section class="section" aria-labelledby="guide-h">
+        <div class="section-head">
+          <h2 id="guide-h">지원금 가이드</h2>
+          <a href={u('/guides/')} class="small">가이드 전체 보기</a>
+        </div>
+        <ul class="list guides">
+          {guides.map((g) => (
+            <li class="card svc">
+              <div>
+                <p class="guide-cat"><span class="tag tag-d">{g.category}</span></p>
+                <h3 class="svc-title"><a href={u(`/guides/${g.id}/`)}>{g.title}</a></h3>
+              </div>
+              <p class="svc-sum">{g.description}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
 
   <section class="section" aria-labelledby="soon-h" data-soon-section hidden>
     <div class="section-head">
@@ -171,6 +196,18 @@ const { meta } = getData();
   }
   @media (max-width: 1023.98px) {
     [data-soon] :global(.svc:nth-child(6)) {
+      display: none;
+    }
+  }
+  .guide-cat {
+    margin: 0 0 6px;
+  }
+  .guides .svc {
+    align-content: start;
+  }
+  /* 휴대폰에서는 제목만 보여 첫 화면이 길어지지 않게 한다 */
+  @media (max-width: 1023.98px) {
+    .guides .svc-sum {
       display: none;
     }
   }
@@ -322,6 +359,10 @@ const { meta } = getData();
     }
     .home > .notice {
       margin-top: 8px;
+    }
+    .guides {
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
     }
     [data-soon] {
       grid-template-columns: repeat(3, minmax(0, 1fr));

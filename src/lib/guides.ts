@@ -71,6 +71,14 @@ export function relatedGuides<T extends GuideLike>(me: GuideLike, all: T[], n = 
     .slice(0, n);
 }
 
+/** 첫 화면에 보일 글: 지난 글은 빼고, 기한이 있는 글(마감 정리)을 앞에. 분류마다 하나씩 먼저 고르고 모자라면 최근 글로 채운다. all 은 최근 글이 앞 */
+export function homeGuides<T extends { category: string; published: Date; expires?: Date; past: boolean }>(all: T[], n = 4): T[] {
+  const live = all.filter((g) => !g.past);
+  const order = [...live.filter((g) => g.expires), ...live.filter((g) => !g.expires)];
+  const first = order.filter((g, i) => order.findIndex((x) => x.category === g.category) === i);
+  return [...first, ...order.filter((g) => !first.includes(g))].slice(0, n);
+}
+
 export const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 /** 공유 이미지 파일 이름. 제목이 바뀌면 이름도 바뀌어서 카카오톡 등에 예전 그림이 남지 않는다 */

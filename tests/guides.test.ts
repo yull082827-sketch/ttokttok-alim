@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { splitBody, cardIds, dropDeadLinks, isPast, fixBold, fixLinks, relatedGuides, ogFile, xmlEsc, GUIDE_CATEGORIES } from '../src/lib/guides.ts';
+import { splitBody, cardIds, dropDeadLinks, isPast, homeGuides, fixBold, fixLinks, relatedGuides, ogFile, xmlEsc, GUIDE_CATEGORIES } from '../src/lib/guides.ts';
 
 test('본문을 지원금 카드 자리에서 나눈다', () => {
   const html = '<p>앞</p>\n<SupportCard id="A1" />\n<p>가운데</p><p><SupportCard id="B2"></SupportCard></p><p>뒤</p>';
@@ -59,4 +59,11 @@ test('RSS 글자 이스케이프', () => {
 test('새 글 양식에 적힌 분류가 실제 분류와 같다', () => {
   const t = readFileSync(new URL('../src/content/guides/_template.md', import.meta.url), 'utf8');
   assert.ok(t.includes(GUIDE_CATEGORIES.join(' / ')));
+});
+
+test('첫 화면 가이드: 지난 글은 빼고, 기한 있는 글이 앞, 분류가 겹치지 않게', () => {
+  const g = (id: string, category: string, expires?: string, past = false) => ({ id, category, published: new Date('2026-12-18'), expires: expires ? new Date(expires) : undefined, past });
+  const all = [g('a', '대상별'), g('b', '대상별'), g('c', '주간정리', '2026-12-31'), g('d', '주간정리', '2026-12-20', true), g('e', '사기주의')];
+  assert.deepEqual(homeGuides(all, 3).map((x) => x.id), ['c', 'a', 'e']);
+  assert.deepEqual(homeGuides(all, 9).map((x) => x.id), ['c', 'a', 'e', 'b']);
 });
