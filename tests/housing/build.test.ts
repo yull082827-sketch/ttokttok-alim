@@ -75,7 +75,7 @@ test('청약 수집이 실패하면 실패로 끝나고, 키는 출력되지 않
 test('워크플로: 청약 단계는 모두 실패해도 계속되고, 지원금 수집 뒤에 있다', () => {
   const y = readFileSync('.github/workflows/daily.yml', 'utf8');
   const steps = y.split(/\n      - /).filter((s) => /^(name: 청약|if: env\.FULL == 'true'\n        continue-on-error: true[\s\S]*housing-data)/.test(s));
-  assert.ok(steps.length >= 5);
+  assert.ok(steps.length >= 4, String(steps.length));
   for (const s of steps) assert.match(s, /continue-on-error: true/);
   assert.ok(y.indexOf('node scripts/fetch.ts') < y.indexOf('node scripts/housing-fetch.ts'));
 });

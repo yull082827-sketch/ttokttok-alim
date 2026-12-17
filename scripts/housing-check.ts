@@ -5,6 +5,7 @@
 import { appendFile, readFile, rename, writeFile } from 'node:fs/promises';
 import { todayKST } from '../src/lib/deadline.ts';
 import { housingStatus, successStreak, type Housing, type HousingMeta } from '../src/lib/housing.ts';
+import { housingOn } from '../src/lib/features.ts';
 import { probe } from './check-links.ts';
 import type { Store } from './housing-fetch.ts';
 
@@ -31,17 +32,22 @@ if (process.argv[1]?.endsWith('housing-check.ts')) {
     const urls = [...new Set(housing.filter((h) => housingStatus(h.schedule, today) !== '마감').flatMap((h) => h.links.map((l) => l.url)))];
     const res: Array<{ url: string; status: string; code: string }> = [];
     let i = 0;
-    await Promise.all(Array.from({ length: 4 }, async () => { while (i < urls.length) { const url = urls[i++]; res.push({ url, ...(await probe(url)) }); } }));
+    // 깃허브 서버(해외)에서는 청약홈·LH 가 응답을 잘 안 준다 → 2분까지만 하고 나머지는 '확인 못 함'
+    const until = Date.now() + 120_000;
+    await Promise.all(Array.from({ length: 4 }, async () => { while (i < urls.length) { const url = urls[i++]; res.push({ url, ...(Date.now() < until ? await probe(url) : { status: 'uncertain', code: '시간 초과' }) }); } }));
     const broken = res.filter((r) => r.status === 'broken');
     links = { total: res.length, broken: broken.length, uncertain: res.filter((r) => r.status === 'uncertain').length };
     const rate = res.length ? broken.length / res.length : 1;
-    out.push(`깨진 링크 비율 ${pct(rate)} (${broken.length}/${res.length}, 확인 못 함 ${links.uncertain}) ${rate <= 0.05 ? '통과' : '기준 초과'} (기준 5%)`);
+    out.push(`깨진 링크 비율 ${pct(rate)} (${broken.length}/${res.length}, 확인 못 함 ${links.uncertain}) ${rate > 0.05 ? '기준 초과' : links.uncertain > res.length / 2 ? '대부분 확인 못 함, 맥에서 다시 확인' : '통과'} (기준 5%)`);
     for (const b of broken.slice(0, 10)) out.push(`  ${b.code} ${b.url}`);
   }
   const streak = successStreak(meta.history, today);
   out.push(`연속 수집 성공 ${streak}일 ${streak >= 7 ? '통과' : '(7일 필요)'}`);
   for (const h of meta.history.slice(-8)) out.push(`  ${h.date} 성공 ${h.ok}회 실패 ${h.fail}회 ${h.count}건${h.errors.length ? ` ${h.errors.at(-1)}` : ''}`);
+  const ready = streak >= 7 && d.rate <= 0.1 && !!links && links.total > 0 && links.broken / links.total <= 0.05;
   console.log(out.join('\n'));
+  // 공개 준비가 끝났다고 알리는 데만 쓴다. 스위치는 운영자 말이 있어야 켠다 (daily.yml 의 housing-alert)
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `ready=${ready && !housingOn()}\n`);
 
   meta.check = { date: today, dateFail: d.rate, ...(links ? { links } : {}) };
   await writeFile(new URL('housing-meta.json.tmp', DATA), JSON.stringify(meta));

@@ -122,7 +122,8 @@
 - 꺼져 있어도 하루 4번 공고를 모은다(`daily`의 "청약 수집·검증"). 실패해도 지원금 수집과 배포는 그대로 진행되고 "청약 수집 실패" 이슈만 열린다. 다음 수집이 성공하면 저절로 닫힌다.
 - 출처(마이홈·LH·청약홈)마다 따로 확인한다. 0건, 필수 항목 누락, 절반 넘게 줄면 그 출처만 어제 데이터를 쓴다. 정상인데 크게 줄어 막힌 것이면 맥에서 원인을 보고, 필요하면 `HOUSING_MAX_DROP` 값을 올린다(0.5 = 절반).
 - 맥에서 미리보기: `npm run housing:fetch` 뒤 `FEATURE_HOUSING=1 npm run dev` → http://localhost:4321/housing/
-- 점검: `npm run housing:check` (날짜 실패율, 깨진 링크, 연속 성공일). 서버 쪽 기록은 `gh run download <06시 실행 번호> -n housing-data -D data`로 받은 뒤 실행한다. 매일 06시 실행 화면 요약에도 나온다.
+- 점검: `npm run housing:check` (날짜 실패율, 깨진 링크, 연속 성공일). 서버 쪽 기록은 `gh run download <06시 실행 번호> -n housing-data -D data`로 받은 뒤 실행한다. 매일 06시 실행 화면 요약에도 나오지만, 깃허브 서버는 해외라 청약홈·LH 링크를 대부분 확인하지 못한다. 링크 비율은 맥에서 본 것을 기준으로 한다.
+- 7일 연속 성공하고 점검 기준(날짜 실패 10% 이하, 깨진 링크 5% 이하)을 통과하면 "청약 기능 적용 준비가 끝났다" 이슈가 한 번 열린다. 하루 중 한 번이라도 실패하면 처음부터 다시 센다. 이슈가 열려도 스위치는 켜지 않는다.
 - 시험: `npm run test:housing` (꺼짐·켜짐·수집 실패를 실제로 빌드해서 확인. 1~2분).
 - 청약 가이드 4편은 글 위쪽에 `feature: housing`이 있어 꺼져 있으면 어디에도 나오지 않는다. 켤 때는 내용을 다시 확인해 `published`·`checked` 날짜를 바꾸고, `FEATURE_HOUSING=1 npm run guide-og`로 공유 이미지를 만들어 같이 올린다.
 - 캘린더 구독 주소는 `/calendar/housing-notice.ics`다. `/calendar/housing.ics`는 예전부터 있던 **주거·자립 지원금** 구독이니 바꾸지 않는다.

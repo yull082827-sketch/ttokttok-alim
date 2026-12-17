@@ -50,7 +50,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     outputs:
       full: ${{ env.FULL }}
       housing: ${{ steps.housing.outcome }}
@@ -132,7 +132,7 @@ jobs:
       - name: 청약 수집·검증 (실패해도 배포는 계속)
         id: housing
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 7
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: |
@@ -142,12 +142,6 @@ jobs:
           cat out/housing-err.log
           echo "reason=$(grep -m1 '청약 수집 실패:' out/housing-err.log | sed 's/^청약 수집 실패: //' | tr -d '\r' | cut -c1-600)" >> "$GITHUB_OUTPUT"
           exit 1
-
-      - name: 청약 점검 (날짜·링크)
-        if: env.FULL == 'true'
-        continue-on-error: true
-        timeout-minutes: 6
-        run: node scripts/housing-check.ts
 
       - name: 청약 데이터 보관
         continue-on-error: true
@@ -333,13 +327,15 @@ jobs:
             done
           done
 
-  # 청약 수집만 실패했을 때: 배포와 상관없이 이슈로만 알리고, 다시 성공하면 닫는다
+  # 청약 알림·점검. deploy 와 이어져 있지 않아서 느리거나 실패해도 배포에 영향이 없다.
+  # 수집이 실패하면 이슈로만 알리고, 다시 성공하면 닫는다
   housing-alert:
     needs: build
     if: always() && (needs.build.outputs.housing == 'success' || needs.build.outputs.housing == 'failure')
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 8
     permissions:
+      contents: read
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -362,6 +358,38 @@ jobs:
             BODY=$(printf '@%s %s 청약 수집이 실패했어요.\n\n- 사유: %s\n- 지원금 사이트에는 영향이 없어요. 실패한 출처의 청약 데이터만 어제 것을 그대로 써요.\n- 로그: %s\n\n다음 수집이 성공하면 이 이슈는 자동으로 닫혀요.' "$OWNER" "$NOW" "$REASON" "$RUN_URL")
             if [ -z "$NUM" ]; then gh issue create -R "$R" -t "$TITLE" -b "$BODY" -l "경보:높음" -l "묶음:개발"
             elif [ "$FULL" = true ]; then gh issue comment "$NUM" -R "$R" -b "$BODY"; fi
+          fi
+
+      - uses: actions/checkout@v7
+        if: env.FULL == 'true'
+        continue-on-error: true
+      - uses: actions/setup-node@v7
+        if: env.FULL == 'true'
+        continue-on-error: true
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        if: env.FULL == 'true'
+        continue-on-error: true
+        with:
+          name: housing-data
+          path: data/
+      - name: 청약 점검 (날짜·링크)
+        id: check
+        if: env.FULL == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        run: node scripts/housing-check.ts
+
+      # 7일 연속 성공 + 품질 기준 통과: 한 번만 알린다. 켜는 것은 운영자가 "청약 적용시켜줘"라고 한 뒤
+      - name: 청약 준비 완료 알림
+        if: steps.check.outputs.ready == 'true'
+        continue-on-error: true
+        run: |
+          TITLE="청약 기능 적용 준비가 끝났다"
+          N=$(gh issue list -R "$R" --state all --limit 1000 --json title -q "[.[] | select(.title == \"$TITLE\")] | length")
+          if [ "$N" = 0 ]; then
+            gh issue create -R "$R" -t "$TITLE" -l "묶음:개발" -b "@$OWNER 청약 공고를 7일 연속 문제없이 모았고 날짜 점검도 통과했어요. 링크는 켜기 직전에 맥에서 한 번 더 확인해요. 아직 사이트에는 보이지 않아요. 공개하려면 Claude에게 \"청약 적용시켜줘\"라고 말해 주세요. $RUN_URL"
           fi
 
   # 실패: 이슈(저장소 주인 @멘션 → 메일) + 실패 리포트 커밋
