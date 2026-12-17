@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { SITE_NAME, DISCLAIMER, DATA_SOURCE, DATA_SOURCE_URL, CSP, u } from '../lib/site.ts';
+import { SITE_NAME, DISCLAIMER, DATA_SOURCE, DATA_SOURCE_URL, CSP, CSP_ADS, ADSENSE_CLIENT, ADSENSE_ORIGIN, u } from '../lib/site.ts';
 import { getData } from '../lib/data.server.ts';
 
 interface Props {
@@ -12,8 +12,12 @@ interface Props {
   /** 공유 이미지 경로 (1200×630). 없으면 사이트 공통 이미지 */
   ogImage?: string;
   ogAlt?: string;
+  /** 애드센스 코드를 넣지 않는다. 주소에 검색어·조건이 담기는 페이지용 (noindex 페이지는 자동으로 빠진다) */
+  noAds?: boolean;
 }
-const { title, description = '내 나이·지역·상황에 맞는 정부·지자체 지원금을 찾고, 찜한 지원금을 서류 준비부터 신청 완료까지 단계별로 챙기세요. 비공식 안내 서비스입니다.', active, noindex, ogType = 'website', ogImage: ogPath, ogAlt } = Astro.props;
+const { title, description = '내 나이·지역·상황에 맞는 정부·지자체 지원금을 찾고, 찜한 지원금을 서류 준비부터 신청 완료까지 단계별로 챙기세요. 비공식 안내 서비스입니다.', active, noindex, ogType = 'website', ogImage: ogPath, ogAlt, noAds } = Astro.props;
+// 광고 스크립트는 페이지 주소와 직전 주소를 읽을 수 있다. 조건이 담긴 주소가 나가지 않게 개인 화면에서는 빼고, 거기서 나갈 때도 주소를 넘기지 않는다
+const ads = !noAds && !noindex;
 const { meta } = getData();
 const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} · 지원금 찾기와 신청 진행 관리`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -38,9 +42,9 @@ const nav = [
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
-      content={CSP}
+      content={ads ? CSP_ADS : CSP}
     />
-    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="referrer" content={ads ? 'strict-origin-when-cross-origin' : 'strict-origin'} />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -62,6 +66,7 @@ const nav = [
     <link rel="icon" href={u('/icons/icon.svg')} type="image/svg+xml" />
     <link rel="apple-touch-icon" href={u('/icons/icon-180.png')} />
     <meta name="apple-mobile-web-app-title" content={SITE_NAME} />
+    {ads && <script is:inline async src={`${ADSENSE_ORIGIN}/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`} crossorigin="anonymous"></script>}
     <slot name="head" />
   </head>
   <body>

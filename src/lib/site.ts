@@ -6,11 +6,20 @@ export const DISCLAIMER =
   '이 사이트는 정부 공식 사이트가 아닙니다. 공공데이터를 정리해 보여주는 비공식 안내 서비스입니다.';
 export const DATA_SOURCE = '행정안전부 대한민국 공공서비스(혜택) 정보, 공공데이터포털';
 /**
- * 콘텐츠 보안 정책. 외부 스크립트·외부 전송을 모두 막는다.
- * 페이지 <meta> 와 public/_headers(실제 HTTP 헤더, Cloudflare Pages·Netlify 용)에 같은 값이 들어간다. 테스트가 둘이 같은지 확인한다.
+ * 콘텐츠 보안 정책. 외부 스크립트·외부 전송을 모두 막는다 (애드센스 코드가 있는 페이지는 아래 CSP_ADS).
+ * 페이지 <meta> 와 public/_headers(실제 HTTP 헤더, Cloudflare Pages·Netlify 용)에 들어간다. _headers 는 사이트 전체에 걸리므로 더 넓은 CSP_ADS 를 쓴다. 테스트가 확인한다.
  */
 export const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://ttokttok-alim.goatcounter.com; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'; manifest-src 'self'";
+
+/**
+ * 구글 애드센스 (2026-12-17 신청). 게시자 번호는 공개값이다. public/ads.txt 의 번호와 같아야 한다.
+ * 코드가 들어가는 페이지만 광고 스크립트 주소 하나를 더 허용한다. 실제 광고(iframe·추가 스크립트)는 아직 CSP 가 막는다.
+ * 승인 뒤 광고를 켤 때 CSP 를 어디까지 열지 운영자와 정할 것 (RISKS.md 16).
+ */
+export const ADSENSE_CLIENT = 'ca-pub-2382299670798232';
+export const ADSENSE_ORIGIN = 'https://pagead2.googlesyndication.com';
+export const CSP_ADS = CSP.replace("script-src 'self'", `script-src 'self' ${ADSENSE_ORIGIN}`);
 
 export const DATA_SOURCE_URL = 'https://www.data.go.kr/data/15113968/openapi.do';
 
