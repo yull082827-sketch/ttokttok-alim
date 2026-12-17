@@ -10,6 +10,7 @@
     "calendar": "node scripts/calendar.ts",
     "prepare-data": "node --env-file-if-exists=.env scripts/fetch.ts && node scripts/calendar.ts",
     "dead-links": "node scripts/confirm-dead-links.ts",
+    "guide-og": "node scripts/guide-og.ts",
     "visitors": "node --env-file-if-exists=.env.goatcounter scripts/visitors.ts",
     "visitors:token": "bash scripts/set-visitor-token.sh",
     "dev": "astro dev",

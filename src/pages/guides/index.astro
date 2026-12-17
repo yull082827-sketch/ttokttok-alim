@@ -1,0 +1,55 @@
+---
+// 가이드 글 목록
+import Layout from '../../layouts/Layout.astro';
+import { getGuides } from '../../lib/guides.server.ts';
+import { isoDay } from '../../lib/guides.ts';
+import { u, SITE_NAME } from '../../lib/site.ts';
+
+const guides = await getGuides();
+---
+
+<Layout title="지원금 가이드" active="guides" description={`지원금 신청 방법, 용어, 사기 문자 구별법을 쉽게 풀어 쓴 ${SITE_NAME} 가이드예요. 글마다 출처와 마지막 확인일을 적어요.`}>
+  <link slot="head" rel="alternate" type="application/rss+xml" title={`${SITE_NAME} 가이드`} href={u('/guides/rss.xml')} />
+  <h1>지원금 가이드</h1>
+  <p class="muted">신청 방법과 어려운 용어를 쉽게 풀어 썼어요. 글마다 출처와 마지막 확인일을 적어요.</p>
+  <ul class="list">
+    {
+      guides.map((g) => (
+        <li class="card svc">
+          <div>
+            <p class="cat"><span class="tag tag-d">{g.category}</span></p>
+            <h2 class="svc-title"><a href={u(`/guides/${g.id}/`)}>{g.title}</a></h2>
+          </div>
+          <p class="svc-sum">{g.description}</p>
+          <p class="svc-meta">마지막 확인 <time datetime={isoDay(g.checked)}>{isoDay(g.checked)}</time></p>
+        </li>
+      ))
+    }
+  </ul>
+  {guides.length === 0 && <p class="empty">아직 올린 글이 없어요.</p>}
+  <p class="small muted rss"><a href={u('/guides/rss.xml')}>RSS로 새 글 받아보기</a></p>
+</Layout>
+
+<style>
+  .cat,
+  .svc-meta {
+    margin: 0;
+  }
+  .cat {
+    margin-bottom: 6px;
+  }
+  .rss {
+    margin-top: 20px;
+  }
+  .rss a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  @media (min-width: 1024px) {
+    .list {
+      grid-template-columns: 1fr 1fr;
+      margin-top: 24px;
+    }
+  }
+</style>

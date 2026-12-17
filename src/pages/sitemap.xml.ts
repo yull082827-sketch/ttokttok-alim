@@ -1,8 +1,11 @@
 import type { APIRoute } from 'astro';
 import { getData } from '../lib/data.server.ts';
+import { getGuides } from '../lib/guides.server.ts';
+import { isoDay } from '../lib/guides.ts';
 import { u } from '../lib/site.ts';
 
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = async ({ site }) => {
+  const guides = await getGuides();
   const { services, meta } = getData();
   const loc = (p: string) => new URL(u(p), site).toString();
   const urls = [
@@ -10,6 +13,8 @@ export const GET: APIRoute = ({ site }) => {
     { loc: loc('/list/'), lastmod: meta.dataDate },
     { loc: loc('/calendar/'), lastmod: meta.dataDate },
     { loc: loc('/about/'), lastmod: meta.dataDate },
+    ...(guides.length ? [{ loc: loc('/guides/'), lastmod: isoDay(guides.reduce((a, g) => (g.checked > a ? g.checked : a), guides[0].checked)) }] : []),
+    ...guides.map((g) => ({ loc: loc(`/guides/${encodeURIComponent(g.id)}/`), lastmod: isoDay(g.checked) })),
     ...services.map((s) => ({ loc: loc(`/s/${encodeURIComponent(s.id)}/`), lastmod: s.updatedAt || meta.dataDate })),
   ];
   const xml =

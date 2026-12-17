@@ -105,6 +105,15 @@
 
 ## 절차
 
+### 가이드 글 쓰기
+1. `src/content/guides/_template.md`를 복사해 영어 이름으로 저장한다 (`youth-rent.md` → `/guides/youth-rent/`). `_`로 시작하는 파일은 글이 되지 않는다.
+2. 위쪽 항목을 채운다: 제목(title), 설명(description), 분류(category), 작성일(published), 마지막 확인일(checked), 출처(sources, 하나 이상), 다룬 지원금의 서비스ID(services).
+3. 지원금 카드는 앞뒤로 한 줄을 비우고 `<SupportCard id="서비스ID" />`. 서비스ID는 지원금 주소 `/s/` 뒤의 글자다.
+4. `npm run guide-og`로 공유 이미지를 만들어 글과 함께 커밋한다 (맥에서만 됨. 제목을 바꿨을 때도 다시 실행). 안 만들면 사이트 공통 이미지가 나온다.
+5. `npm test`, `npm run build`를 통과한 뒤 올린다. 목록·관련 글·RSS·사이트맵·지원금 상세의 "관련 가이드"는 자동으로 바뀐다.
+
+"받을 수 있다"고 단정하거나 "무조건", "오늘까지"처럼 재촉하는 말은 쓰지 않는다. 내용을 다시 확인했으면 checked 날짜를 바꾼다.
+
 ### 수동 재실행
 Actions → **daily** → Run workflow. 하루 API 호출은 33회(재수집 시 66회)라 여러 번 돌려도 한도(1만 회)에 여유가 있다.
 

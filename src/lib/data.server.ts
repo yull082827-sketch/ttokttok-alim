@@ -23,3 +23,9 @@ export function getCalendars(): { all: number; fields: Array<{ field: string; sl
   return JSON.parse(readFileSync(p, 'utf8'));
 }
 
+
+let byId: Map<string, Service> | null = null;
+export function getService(id: string): Service | undefined {
+  byId ??= new Map(getData().services.map((s) => [s.id, s]));
+  return byId.get(id);
+}

@@ -14,6 +14,9 @@ export const CSP =
 
 export const DATA_SOURCE_URL = 'https://www.data.go.kr/data/15113968/openapi.do';
 
+/** <script> 안에 넣는 JSON: 데이터에 "</script>"가 섞여도 태그를 탈출하지 못하게 < > & 를 이스케이프 */
+export const safeJson = (v: unknown) => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+
 /** BASE_PATH 를 붙인 사이트 내부 경로 */
 export function u(path: string): string {
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');

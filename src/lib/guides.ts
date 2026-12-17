@@ -1,0 +1,64 @@
+// 가이드 글 공용 함수 (순수 함수만. 글을 읽어 오는 것은 guides.server.ts)
+export const GUIDE_CATEGORIES = ['주간정리', '신청가이드', '대상별', '생애이벤트', '용어설명', '비교', '사기주의'] as const;
+export type GuideCategory = (typeof GUIDE_CATEGORIES)[number];
+
+export type BodyPart = { html: string } | { card: string };
+
+// 마크다운은 모르는 태그를 그대로 내보낸다. 문단(<p>)으로 감싸였으면 함께 걷어 낸다.
+// 코드 칸 안의 예시는 &lt; 로 바뀌어 있어 걸리지 않는다.
+const CARD = /<SupportCard\s+id\s*=\s*["']([^"']+)["']\s*(?:\/>|>\s*<\/SupportCard>)/gi;
+
+/** 글 HTML 을 <SupportCard id="…" /> 자리에서 나눈다 */
+export function splitBody(html: string): BodyPart[] {
+  const src = html.replace(new RegExp(`<p>\\s*(${CARD.source})\\s*</p>`, 'gi'), '$1');
+  const out: BodyPart[] = [];
+  let at = 0;
+  for (const m of src.matchAll(CARD)) {
+    const before = src.slice(at, m.index);
+    if (before.trim()) out.push({ html: before });
+    out.push({ card: m[1].trim() });
+    at = m.index + m[0].length;
+  }
+  const rest = src.slice(at);
+  if (rest.trim()) out.push({ html: rest });
+  return out;
+}
+
+export function cardIds(html: string): string[] {
+  return splitBody(html).flatMap((p) => ('card' in p ? [p.card] : []));
+}
+
+/** 사이트 안 링크에는 하위 경로를 붙이고, 바깥 링크는 새 창 + noopener 로 연다 */
+export function fixLinks(html: string, base: string): string {
+  const b = base.replace(/\/$/, '');
+  return html
+    .replace(/(<(?:a|img)\b[^>]*?\s(?:href|src)=")\/(?!\/)/g, `$1${b}/`)
+    .replace(/<a\b([^>]*?\shref="https?:\/\/[^"]*"[^>]*)>([\s\S]*?)<\/a>/g, '<a$1 target="_blank" rel="noopener noreferrer">$2<span class="sr-only"> (새 창)</span></a>');
+}
+
+export interface GuideLike {
+  id: string;
+  category: string;
+  published: Date;
+  services: string[];
+}
+
+/** 관련 글: 같은 분류, 같은 지원금을 다룬 글을 먼저. 모자라면 최근 글로 채운다 */
+export function relatedGuides<T extends GuideLike>(me: GuideLike, all: T[], n = 3): T[] {
+  const score = (g: T) => (g.category === me.category ? 2 : 0) + g.services.filter((s) => me.services.includes(s)).length;
+  return all
+    .filter((g) => g.id !== me.id)
+    .sort((a, b) => score(b) - score(a) || +b.published - +a.published || a.id.localeCompare(b.id))
+    .slice(0, n);
+}
+
+export const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+/** 공유 이미지 파일 이름. 제목이 바뀌면 이름도 바뀌어서 카카오톡 등에 예전 그림이 남지 않는다 */
+export function ogFile(id: string, title: string): string {
+  let h = 0x811c9dc5;
+  for (const c of `${id}\n${title}`) h = Math.imul(h ^ c.codePointAt(0)!, 0x01000193) >>> 0;
+  return `${id}-${h.toString(16).padStart(8, '0')}.png`;
+}
+
+export const xmlEsc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);

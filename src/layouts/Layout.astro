@@ -6,18 +6,24 @@ import { getData } from '../lib/data.server.ts';
 interface Props {
   title?: string;
   description?: string;
-  active?: 'home' | 'list' | 'saved' | 'calendar' | 'about' | 'profile';
+  active?: 'home' | 'list' | 'saved' | 'calendar' | 'about' | 'profile' | 'guides';
   noindex?: boolean;
+  ogType?: 'website' | 'article';
+  /** 공유 이미지 경로 (1200×630). 없으면 사이트 공통 이미지 */
+  ogImage?: string;
+  ogAlt?: string;
 }
-const { title, description = '내 나이·지역·상황에 맞는 정부·지자체 지원금을 찾고, 찜한 지원금을 서류 준비부터 신청 완료까지 단계별로 챙기세요. 비공식 안내 서비스입니다.', active, noindex } = Astro.props;
+const { title, description = '내 나이·지역·상황에 맞는 정부·지자체 지원금을 찾고, 찜한 지원금을 서류 준비부터 신청 완료까지 단계별로 챙기세요. 비공식 안내 서비스입니다.', active, noindex, ogType = 'website', ogImage: ogPath, ogAlt } = Astro.props;
 const { meta } = getData();
 const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} · 지원금 찾기와 신청 진행 관리`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 // 카카오톡·카페 등에 링크를 붙일 때 보이는 그림. 바꿀 때는 파일 이름도 바꿔야 예전 그림이 남지 않는다
-const ogImage = new URL(u('/og-1.png'), Astro.site);
+const ogImage = new URL(u(ogPath ?? '/og-1.png'), Astro.site);
 const nav = [
   { id: 'list', href: u('/list/'), label: '지원금 찾기' },
-  { id: 'saved', href: u('/saved/'), label: '내 진행 관리' },
+  { id: 'guides', href: u('/guides/'), label: '가이드' },
+  // long 은 좁은 휴대폰에서 숨긴다 (메뉴가 두 줄이 되지 않게)
+  { id: 'saved', href: u('/saved/'), label: '내 진행', long: ' 관리' },
   // 아래 셋은 컴퓨터 화면에서만 위 메뉴에 보인다 (휴대폰은 바닥글 링크)
   { id: 'profile', href: u('/profile/'), label: '내 조건', desk: true },
   { id: 'calendar', href: u('/calendar/'), label: '마감 알림', desk: true },
@@ -39,7 +45,7 @@ const nav = [
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex" />}
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
@@ -48,7 +54,7 @@ const nav = [
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={`${SITE_NAME} – 내게 맞는 지원금, 마감 전에 챙기세요`} />
+    <meta property="og:image:alt" content={ogAlt ?? `${SITE_NAME} – 내게 맞는 지원금, 마감 전에 챙기세요`} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="color-scheme" content="light" />
@@ -72,7 +78,7 @@ const nav = [
               nav.map((n) => (
                 <li class:list={{ desk: n.desk }}>
                   <a href={n.href} aria-current={active === n.id ? 'page' : undefined}>
-                    {n.label}
+                    <span>{n.label}{n.long && <span class="long">{n.long}</span>}</span>
                     {n.id === 'saved' && <span class="nav-count" data-saved-count hidden />}
                   </a>
                 </li>
@@ -227,9 +233,14 @@ const nav = [
   .disclaimer strong {
     color: var(--text);
   }
+  @media (max-width: 480px) {
+    .long {
+      display: none;
+    }
+  }
   @media (max-width: 420px) {
     nav a {
-      padding: 0 8px;
+      padding: 0 7px;
       font-size: 0.9rem;
     }
   }
