@@ -18,6 +18,8 @@ const guides = defineCollection({
       sources: z.array(z.object({ title: z.string().min(1), url: z.url({ protocol: /^https?$/ }) })).min(1),
       // 마감 정리처럼 때가 지나면 안 맞는 글의 마지막 날. 다음 날부터 "지난 글"로 표시한다
       expires: z.coerce.date().optional(),
+      // 기능 스위치(config/features.json)가 켜졌을 때만 공개되는 글
+      feature: z.enum(['housing']).optional(),
       // 따옴표 없이 숫자로 적어도 받는다
       services: z.array(z.union([z.string(), z.number()]).transform(String)).default([]),
     })

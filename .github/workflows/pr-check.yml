@@ -32,3 +32,5 @@ jobs:
           test -f dist/index.html
           test -f dist/sw.js
           test -f dist/sitemap.xml
+      - name: 청약 기능 시험 (꺼짐·켜짐·수집 실패)
+        run: npm run test:housing

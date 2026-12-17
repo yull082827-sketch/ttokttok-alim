@@ -1,0 +1,60 @@
+---
+// 첫 화면 "이번 주 접수 시작하는 청약"
+import { getHousing } from '../lib/housing.server.ts';
+import { sortHousing, toItem, HOUSING_NOTICE } from '../lib/housing.ts';
+import { housingCard } from '../lib/housing-card.ts';
+import { todayKST, daysLeft } from '../lib/deadline.ts';
+import { u } from '../lib/site.ts';
+
+const today = todayKST();
+// 배포가 며칠 밀려도 비지 않게 넉넉히 넣고, 보는 날 기준으로 브라우저가 거른다
+const items = sortHousing(getHousing().listed.map(toItem).filter((it) => it.st && daysLeft(it.st, today) >= 0 && daysLeft(it.st, today) <= 10), 'start', today).slice(0, 24);
+---
+
+{
+  items.length > 0 && (
+    <section class="section" aria-labelledby="hs-h" data-hs data-items={JSON.stringify(items)}>
+      <div class="section-head">
+        <h2 id="hs-h">이번 주 접수 시작하는 청약</h2>
+        <a href={u('/housing/?sort=start')} class="small">공고 전체 보기</a>
+      </div>
+      <p class="small muted">7일 안에 접수를 시작하는 공고예요. {HOUSING_NOTICE}.</p>
+      <ul class="list" data-hs-list set:html={items.slice(0, 6).map((it) => housingCard(it, today)).join('')} />
+    </section>
+  )
+}
+
+<script>
+  import { today } from '../lib/client.ts';
+  import { daysLeft } from '../lib/deadline.ts';
+  import { getProfile, getSaved } from '../lib/store.ts';
+  import { hasProfile } from '../lib/match.ts';
+  import { interest, type HousingItem } from '../lib/housing.ts';
+  import { housingCard } from '../lib/housing-card.ts';
+  const box = document.querySelector<HTMLElement>('[data-hs]');
+  if (box) {
+    const t = today();
+    const p = getProfile();
+    let rows = (JSON.parse(box.dataset.items!) as HousingItem[]).filter((it) => daysLeft(it.st!, t) >= 0 && daysLeft(it.st!, t) <= 7);
+    if (hasProfile(p)) rows = rows.map((it) => ({ it, n: interest(it, p) })).sort((a, b) => b.n - a.n).map((x) => x.it);
+    const saved = getSaved();
+    if (rows.length) box.querySelector('[data-hs-list]')!.innerHTML = rows.slice(0, 6).map((it) => housingCard(it, t, { saved })).join('');
+    else box.hidden = true;
+  }
+</script>
+
+<style>
+  /* 첫 화면 격자에서 한 줄을 다 쓴다 */
+  [data-hs] {
+    grid-column: 1 / -1;
+  }
+  @media (min-width: 1024px) {
+    [data-hs-list] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    [data-hs-list] :global(.svc) {
+      grid-template-rows: auto 1fr auto;
+    }
+  }
+</style>

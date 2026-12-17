@@ -1,0 +1,13 @@
+---
+// 청약 화면마다 들어가는 확인 문구와 사칭 주의
+import { HOUSING_NOTICE } from '../lib/housing.ts';
+interface Props {
+  full?: boolean;
+}
+const { full } = Astro.props;
+---
+
+<p class="notice small">
+  <strong>{HOUSING_NOTICE}.</strong>
+  {full && <Fragment> 이 사이트에서는 청약할 수 없어요. 청약은 <a href="https://www.applyhome.co.kr" target="_blank" rel="noopener noreferrer">청약홈<span class="sr-only"> (새 창)</span></a>, <a href="https://apply.lh.or.kr" target="_blank" rel="noopener noreferrer">LH청약플러스<span class="sr-only"> (새 창)</span></a> 같은 공식 사이트에서만 하세요. 당첨됐다며 링크를 누르거나 돈을 보내라는 문자는 사칭일 수 있으니 공식 사이트에서 직접 확인하세요.</Fragment>}
+</p>

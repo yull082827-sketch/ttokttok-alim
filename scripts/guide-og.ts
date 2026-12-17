@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { parse } from 'yaml'; // astro 가 쓰는 부품
 import sharp from 'sharp'; // astro 가 쓰는 부품
 import { ogFile, xmlEsc } from '../src/lib/guides.ts';
+import { housingOn } from '../src/lib/features.ts';
 
 const SRC = resolve(import.meta.dirname, '../src/content/guides');
 const OUT = resolve(import.meta.dirname, '../public/og/guides');
@@ -47,8 +48,13 @@ mkdirSync(OUT, { recursive: true });
 const keep = new Set<string>();
 for (const f of readdirSync(SRC).filter((f) => f.endsWith('.md') && !f.startsWith('_'))) {
   const fm = readFileSync(resolve(SRC, f), 'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1];
-  const data = parse(fm ?? '') as { title?: string; category?: string } | null;
+  const data = parse(fm ?? '') as { title?: string; category?: string; feature?: string } | null;
   if (!data?.title) throw new Error(`${f}: 제목(title)이 없어요.`);
+  // public/ 에 두면 그대로 배포되므로, 아직 공개하지 않은 기능의 글은 그림을 만들지 않는다 (공개할 때 다시 실행)
+  if (data.feature === 'housing' && !housingOn()) {
+    console.log(`건너뜀: ${f} (기능이 꺼져 있음)`);
+    continue;
+  }
   const name = ogFile(f.replace(/\.md$/, ''), data.title);
   keep.add(name);
   if (existsSync(resolve(OUT, name)) && !process.argv.includes('--force')) continue;

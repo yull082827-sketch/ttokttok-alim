@@ -2,11 +2,12 @@
 import '../styles/global.css';
 import { SITE_NAME, DISCLAIMER, DATA_SOURCE, DATA_SOURCE_URL, CSP, CSP_ADS, ADSENSE_CLIENT, ADSENSE_ORIGIN, u } from '../lib/site.ts';
 import { getData } from '../lib/data.server.ts';
+import { housingOn } from '../lib/features.ts';
 
 interface Props {
   title?: string;
   description?: string;
-  active?: 'home' | 'list' | 'saved' | 'calendar' | 'about' | 'profile' | 'guides';
+  active?: 'home' | 'list' | 'saved' | 'calendar' | 'about' | 'profile' | 'guides' | 'housing';
   noindex?: boolean;
   ogType?: 'website' | 'article';
   /** 공유 이미지 경로 (1200×630). 없으면 사이트 공통 이미지 */
@@ -23,8 +24,10 @@ const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} · 지원금
 const canonical = new URL(Astro.url.pathname, Astro.site);
 // 카카오톡·카페 등에 링크를 붙일 때 보이는 그림. 바꿀 때는 파일 이름도 바꿔야 예전 그림이 남지 않는다
 const ogImage = new URL(u(ogPath ?? '/og-1.png'), Astro.site);
+const housing = housingOn();
 const nav = [
   { id: 'list', href: u('/list/'), label: '지원금 찾기' },
+  ...(housing ? [{ id: 'housing', href: u('/housing/'), label: '청약', long: '·임대' }] : []),
   { id: 'guides', href: u('/guides/'), label: '가이드' },
   // long 은 좁은 휴대폰에서 숨긴다 (메뉴가 두 줄이 되지 않게)
   { id: 'saved', href: u('/saved/'), label: '내 진행', long: ' 관리' },
@@ -110,7 +113,7 @@ const nav = [
           최종 자격과 기한은 반드시 신청처에서 확인하세요. 이 사이트는 주민등록번호·계좌번호·연락처를 묻지 않으며, 앱 설치나 문자 링크를 보내지 않습니다.
         </p>
         <p>
-          데이터 출처: <a href={DATA_SOURCE_URL} target="_blank" rel="noopener noreferrer">{DATA_SOURCE}</a> · 데이터 기준일 <time datetime={meta.dataDate}>{meta.dataDate}</time>
+          데이터 출처: <a href={DATA_SOURCE_URL} target="_blank" rel="noopener noreferrer">{DATA_SOURCE}</a>{housing && <Fragment> · <a href={u('/about/#housing')}>청약 공고 출처</a></Fragment>} · 데이터 기준일 <time datetime={meta.dataDate}>{meta.dataDate}</time>
         </p>
         <p class="footer-links"><a href={u('/about/')}>서비스 안내·개인정보</a> · <a href={u('/profile/')}>내 조건</a> · <a href={u('/calendar/')}>마감 알림</a> · <a href={u('/about/#report')}>오류 신고</a></p>
       </div>

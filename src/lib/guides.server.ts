@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getService } from './data.server.ts';
 import { todayKST } from './deadline.ts';
+import { housingOn } from './features.ts';
 import { cardIds, dropDeadLinks, fixBold, isPast, ogFile, type GuideLike } from './guides.ts';
 
 export interface Guide extends GuideLike {
@@ -14,6 +15,8 @@ export interface Guide extends GuideLike {
   /** 유효 기한이 지난 글. 배포할 때(하루 여러 번) 정해진다 */
   past: boolean;
   sources: Array<{ title: string; url: string }>;
+  /** 이 기능이 켜졌을 때만 보이는 글 */
+  feature?: 'housing';
   html: string;
   /** 글마다 다른 공유 이미지 경로. 아직 안 만들었으면 없음(사이트 공통 이미지 사용) */
   og?: string;
@@ -29,7 +32,9 @@ export function getGuides(): Promise<Guide[]> {
 
 async function load(): Promise<Guide[]> {
   const entries = await getCollection('guides');
+  // 꺼진 기능의 글은 여기서 빼면 목록·글 페이지·관련 글·첫 화면·RSS·사이트맵에서 모두 빠진다
   return entries
+    .filter(({ data }) => data.feature !== 'housing' || housingOn())
     .map(({ id, data, rendered }) => {
       const html = dropDeadLinks(fixBold(rendered?.html ?? ''), (s) => !!getService(s));
       const file = ogFile(id, data.title);

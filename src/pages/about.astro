@@ -2,6 +2,9 @@
 // P7 안내
 import Layout from '../layouts/Layout.astro';
 import { getData } from '../lib/data.server.ts';
+import { housingOn } from '../lib/features.ts';
+import { HOUSING_DATA_SOURCES, sourceDates } from '../lib/housing.server.ts';
+import { HOUSING_NOTICE } from '../lib/housing.ts';
 import { SITE_NAME, DISCLAIMER, DATA_SOURCE, DATA_SOURCE_URL, u, reportFormUrl } from '../lib/site.ts';
 
 // 문의 메일은 빌드 환경값으로만 받는다 (.env 의 CONTACT_EMAIL, 배포 때는 저장소 Variables).
@@ -12,6 +15,7 @@ const contact = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(rawContact) ? rawCo
 const [cUser, cDomain] = contact ? contact.split('@') : ['', ''];
 const rev = (t: string) => [...t].reverse().join('');
 const { meta } = getData();
+const housing = housingOn();
 ---
 
 <Layout title="서비스 안내" active="about" description={`${SITE_NAME}은 공공데이터를 정리해 보여주는 비공식 지원금 안내 서비스입니다.`}>
@@ -44,6 +48,19 @@ const { meta } = getData();
     <p class="small muted">수집이 실패하면 전날 데이터를 그대로 보여줘요.</p>
   </section>
 
+  {
+    housing && (
+      <section class="section doc-row" id="housing">
+        <h2>청약·공공임대 공고</h2>
+        <ul>
+          <li>출처: {HOUSING_DATA_SOURCES.map((s, i) => <Fragment>{i > 0 && ', '}<a href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a></Fragment>)} (공공데이터포털){sourceDates().length > 0 && `. 데이터 기준일 ${sourceDates().map((s) => `${s.label} ${s.date}`).join(', ')}`}</li>
+          <li><strong>{HOUSING_NOTICE}.</strong> 이 사이트는 공고와 일정만 정리해요. 청약 자격이나 가점을 판단하지 않고, 청약 신청을 받지 않아요.</li>
+          <li>같은 공고가 여러 곳에 있으면 하나로 합쳐 보여줘요. 날짜를 읽지 못하면 "원문 확인"으로 적어요. 지방공사의 임대 공고는 빠져 있을 수 있어요.</li>
+        </ul>
+      </section>
+    )
+  }
+
   <section class="section doc-row" id="privacy">
     <h2>개인정보 처리 안내</h2>
     <ul>
@@ -55,7 +72,7 @@ const { meta } = getData();
         광고가 실리면 구글을 비롯한 제3자 광고 사업자가 쿠키를 써서, 이 사이트나 다른 사이트를 방문한 기록을 바탕으로 광고를 보여줄 수 있어요.
         맞춤 광고는 <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer">구글 광고 설정</a>이나 <a href="https://www.aboutads.info" target="_blank" rel="noopener noreferrer">aboutads.info</a>에서 끌 수 있어요.
         구글이 정보를 쓰는 방법은 <a href="https://policies.google.com/technologies/partner-sites?hl=ko" target="_blank" rel="noopener noreferrer">구글 안내</a>에 있어요.
-        검색어와 조건을 다루는 지원금 찾기·내 조건·내 진행 관리 화면에는 광고 코드를 넣지 않아요.
+        검색어와 조건을 다루는 지원금 찾기·{housing && '청약·'}내 조건·내 진행 관리 화면에는 광고 코드를 넣지 않아요.
       </li>
       <li><strong>신고·문의 양식</strong>은 구글 폼이라 구글에 저장돼요. 이메일은 답변을 원할 때만 적고, 처리 후 3개월 안에 지워요. 개인정보(주민등록번호·계좌번호·소득)는 적지 마세요. 실수로 적힌 것은 확인하는 즉시 지워요.</li>
       <li>

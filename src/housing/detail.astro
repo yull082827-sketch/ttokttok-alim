@@ -1,0 +1,323 @@
+---
+// 청약 공고 상세
+import Layout from '../layouts/Layout.astro';
+import Caution from './Caution.astro';
+import { getHousing } from '../lib/housing.server.ts';
+import { housingEvents, isOld, md, rangeText, regionText, SOURCE_LABEL, type Housing, type Period } from '../lib/housing.ts';
+import { statusTag } from '../lib/housing-card.ts';
+import { todayKST } from '../lib/deadline.ts';
+import { u, reportFormUrl } from '../lib/site.ts';
+
+export function getStaticPaths() {
+  const all = getHousing().all;
+  const n = new Map<string, number>();
+  for (const h of all) n.set(h.name, (n.get(h.name) ?? 0) + 1);
+  return all.map((h) => ({ params: { id: h.id }, props: { h, dup: n.get(h.name)! > 1 } }));
+}
+const { h, dup } = Astro.props as { h: Housing; dup: boolean };
+const today = todayKST();
+const s = h.schedule;
+const old = isOld(h, today);
+const full = (d?: string) => (d ? `${d.slice(0, 4)}년 ${md(d)}` : '');
+const range = (p?: Period) => (p ? rangeText(p, '') : ''); // 상세에는 늘 연도를 적는다
+// 서류 접수는 유형에 따라 발표 전일 수도, 당첨 뒤일 수도 있다 → 날짜 순서대로
+const docsLast = !!(s.docs?.start && s.winner && s.docs.start > s.winner);
+const rows = (
+  [
+    ['공고일', full(s.notice)],
+    ['특별공급', range(s.special)],
+    ['1순위', range(s.rank1)],
+    ['2순위', range(s.rank2)],
+    ['서류 접수', docsLast ? '' : range(s.docs)],
+    ['당첨자 발표', s.winner ? full(s.winner) : s.parts?.some((p) => p.winner) ? '아래 단지별 일정 참고' : '원문 확인'],
+    ['서류 접수', docsLast ? range(s.docs) : ''],
+    ['계약', range(s.contract)],
+  ] as Array<[string, string]>
+).filter(([, v]) => v);
+const apply = rangeText(s, '');
+const events = housingEvents(s);
+const target = { id: h.id, name: h.name, url: new URL(Astro.url.pathname, Astro.site).toString() };
+const region = regionText(h.regions, 6);
+const desc = `${h.name}: ${region} ${h.kind}. 접수 ${apply}${s.winner ? `, 당첨자 발표 ${full(s.winner)}` : ''}. ${h.agency}`.slice(0, 160);
+---
+
+<Layout title={dup && s.notice ? `${h.name} (${full(s.notice)} 공고)` : h.name} description={desc} active="housing" noAds noindex={old}>
+  <nav class="crumbs small" aria-label="위치"><a href={u('/housing/')}>청약·공공임대 공고</a> <span aria-hidden="true">›</span> {h.kind}</nav>
+
+  <article data-housing data-id={h.id} data-name={h.name} data-agency={h.agency} data-start={s.start ?? ''} data-end={s.end ?? ''} data-events={JSON.stringify(events)}>
+    <header class="head">
+      <div class="tags"><span data-status set:html={statusTag(s, today)} /><span class="tag">{h.kind}</span>{h.detailKind && h.detailKind !== h.kind && <span class="tag">{h.detailKind}</span>}{h.corrected && <span class="tag tag-soon">정정공고</span>}</div>
+      <h1>{h.name}</h1>
+      <p class="muted agency">{h.agency}</p>
+    </header>
+
+    <div class="side">
+      <div class="actions">
+        <a class="btn btn-primary apply" href={h.url} target="_blank" rel="noopener noreferrer">
+          공고 원문 바로가기<span class="sr-only"> ({SOURCE_LABEL[h.source]}, 새 창)</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        </a>
+        <button type="button" class="btn" data-save={h.id} data-name={h.name} data-agency={h.agency} data-kind={s.end ? 'range' : 'unknown'} data-end={s.end ?? ''} aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
+          <span data-save-label>찜하기</span>
+        </button>
+        {events.length > 0 && <button type="button" class="btn" data-ics>캘린더에 추가</button>}
+      </div>
+      <section class="progress card" data-progress hidden aria-live="polite">
+        <div class="progress-head"><strong>내 진행</strong><a class="small" href={u('/saved/')}>내 진행 관리에서 보기</a></div>
+        <ol class="mini-steps" data-mini></ol>
+        <div class="btn-row"><button type="button" class="btn btn-primary" data-next hidden></button></div>
+      </section>
+      <Caution />
+    </div>
+
+    <div class="body">
+      {old && <p class="notice"><strong>지난 공고예요.</strong> 접수가 끝난 지 90일이 넘었어요. <a href={u('/housing/')}>지금 올라온 공고 보기</a></p>}
+      {h.mismatch && <p class="notice notice-warn">공식 사이트마다 적힌 날짜가 달라요. 꼭 공고 원문에서 일정을 확인하세요.</p>}
+      <section class="block">
+        <h2>일정</h2>
+        <dl class="sched">
+          <div class="main"><dt>접수 기간</dt><dd>{apply}</dd></div>
+          {rows.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+        {
+          s.parts && (
+            <Fragment>
+              <h3>단지마다 일정이 달라요</h3>
+              <ul class="parts">
+                {s.parts.map((p) => (
+                  <li><strong>{p.name}</strong><br />접수 {range(p) || '원문 확인'}{p.winner && <Fragment><br />당첨자 발표 {full(p.winner)}</Fragment>}</li>
+                ))}
+              </ul>
+            </Fragment>
+          )
+        }
+        <p class="hint">접수 시간과 신청 방법은 공고 원문에 있어요.</p>
+      </section>
+      <section class="block">
+        <h2>주택 정보</h2>
+        <dl class="sched">
+          <div><dt>지역</dt><dd>{region}</dd></div>
+          {h.address && <div><dt>위치</dt><dd>{h.address}</dd></div>}
+          <div><dt>유형</dt><dd>{h.kind}{h.detailKind && h.detailKind !== h.kind && ` (${h.detailKind})`}</dd></div>
+          <div><dt>모집 세대</dt><dd>{h.units ? `${h.units.toLocaleString('ko-KR')}세대` : '원문 확인'}</dd></div>
+          <div><dt>문의처</dt><dd>{h.contact || '원문 확인'}</dd></div>
+        </dl>
+      </section>
+      <section class="block">
+        <h2>공식 사이트에서 보기</h2>
+        <ul class="parts">{h.links.map((l) => <li><a href={l.url} target="_blank" rel="noopener noreferrer">{SOURCE_LABEL[l.source]} 공고<span class="sr-only"> (새 창)</span></a></li>)}</ul>
+      </section>
+      <section class="block">
+        <h2>정보가 이상한가요?</h2>
+        <p class="small muted">누르면 이 공고 이름과 주소가 채워진 신고 양식(구글 폼, 새 창)이 열려요. 개인정보는 적지 마세요.</p>
+        <p class="btn-row">
+          <a class="btn" href={reportFormUrl('wrong', target)} target="_blank" rel="noopener noreferrer">정보가 틀렸어요<span class="sr-only"> (새 창)</span></a>
+          <a class="btn" href={reportFormUrl('link', target)} target="_blank" rel="noopener noreferrer">링크가 안 열려요<span class="sr-only"> (새 창)</span></a>
+        </p>
+      </section>
+      <p class="small muted">
+        출처: {h.links.map((l) => SOURCE_LABEL[l.source]).join(', ')} (공공데이터포털). 수집일 <time datetime={h.updatedAt.collected}>{h.updatedAt.collected}</time>{h.updatedAt.original && `, 원문 수정일(정정공고일) ${h.updatedAt.original}`}. 공고번호 {h.id}
+      </p>
+    </div>
+  </article>
+<script>
+  import { downloadIcs, detailUrl, toast, today, wireSaveButtons } from '../lib/client.ts';
+  import { getSaved, isSaved, nextButton, nextStatus, setStatus, statusLabel, STATUS_ORDER } from '../lib/store.ts';
+  import { statusTag } from '../lib/housing-card.ts';
+  import { housingIcsEvents } from '../lib/housing-ics.ts';
+  import { trackEvent, EVENTS } from '../lib/analytics.ts';
+
+  const el = document.querySelector<HTMLElement>('[data-housing]')!;
+  const d = el.dataset;
+  const t = today();
+  el.querySelector('[data-status]')!.innerHTML = statusTag({ start: d.start || undefined, end: d.end || undefined }, t);
+
+  const save = el.querySelector<HTMLElement>('[data-save]')!;
+  const on = isSaved(d.id!);
+  save.setAttribute('aria-pressed', String(on));
+  save.querySelector('[data-save-label]')!.textContent = on ? '찜함' : '찜하기';
+  wireSaveButtons();
+
+  const panel = el.querySelector<HTMLElement>('[data-progress]')!;
+  const next = panel.querySelector<HTMLButtonElement>('[data-next]')!;
+  function paint() {
+    const s = getSaved()[d.id!];
+    panel.hidden = !s;
+    if (!s) return;
+    const cur = STATUS_ORDER.indexOf(s.status);
+    panel.querySelector('[data-mini]')!.innerHTML = STATUS_ORDER.map((k, i) => `<li class="${i < cur ? 'done' : i === cur ? 'now' : ''}"${i === cur ? ' aria-current="step"' : ''}>${statusLabel(d.id!, k)}</li>`).join('');
+    next.hidden = !nextStatus(s.status);
+    next.textContent = nextButton(d.id!, s.status);
+  }
+  next.addEventListener('click', () => {
+    const s = getSaved()[d.id!];
+    const n = s && nextStatus(s.status);
+    if (!n) return;
+    setStatus(d.id!, n);
+    toast(`"${statusLabel(d.id!, n)}" 단계로 바꿨어요.`);
+  });
+  paint();
+  window.addEventListener('jm:change', paint);
+
+  const ics = el.querySelector<HTMLButtonElement>('[data-ics]');
+  const left = housingIcsEvents({ id: d.id!, name: d.name!, agency: d.agency, url: detailUrl(d.id!), events: JSON.parse(d.events!) }).filter((e) => e.end >= t);
+  if (ics && !left.length) ics.disabled = true;
+  ics?.addEventListener('click', () => {
+    downloadIcs(left, `청약-${d.id}.ics`);
+    toast(`일정 ${left.length}개를 캘린더 파일로 내려받았어요.`);
+    trackEvent(EVENTS.calendar);
+  });
+  el.querySelector('.apply')?.addEventListener('click', () => trackEvent(EVENTS.apply));
+</script>
+</Layout>
+
+<style>
+  .crumbs {
+    margin-bottom: 12px;
+    color: var(--text-2);
+  }
+  .crumbs a {
+    color: var(--text-2);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .head h1 {
+    margin: 10px 0 4px;
+    font-size: clamp(1.4rem, 4.5vw, 1.9rem);
+  }
+  .agency {
+    margin: 0;
+  }
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 18px 0 14px;
+  }
+  .apply {
+    grid-column: 1 / -1;
+    min-height: 52px;
+  }
+  .block {
+    margin-top: 12px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .block h2 {
+    font-size: 1.05rem;
+  }
+  .block h3 {
+    margin: 18px 0 8px;
+    font-size: 1rem;
+  }
+  .block p:last-child {
+    margin-bottom: 0;
+  }
+  .sched {
+    margin: 0;
+  }
+  .sched div {
+    display: grid;
+    grid-template-columns: 6.5em minmax(0, 1fr);
+    gap: 12px;
+    padding: 9px 0;
+    border-top: 1px solid var(--line);
+  }
+  .sched div:first-child {
+    border-top: 0;
+  }
+  .sched dt {
+    color: var(--text-2);
+  }
+  .sched dd {
+    margin: 0;
+  }
+  .sched .main dd {
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .parts {
+    margin: 0;
+    padding-left: 1.2em;
+  }
+  .parts li + li {
+    margin-top: 10px;
+  }
+  .progress {
+    display: grid;
+    gap: 10px;
+    margin: 0 0 14px;
+    border-color: var(--accent);
+  }
+  .progress-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .mini-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mini-steps :global(li) {
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    font-size: 0.88rem;
+    color: var(--text-3);
+  }
+  .mini-steps :global(li.done)::before {
+    content: '✓ ';
+  }
+  .mini-steps :global(li.now) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-weight: 700;
+  }
+  .body > .small {
+    margin-top: 20px;
+  }
+  @media (min-width: 1024px) {
+    article {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      grid-template-rows: auto 1fr;
+      column-gap: 56px;
+    }
+    .side {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
+      position: sticky;
+      top: calc(var(--header-h) + 24px);
+      padding: 20px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+    }
+    .actions {
+      margin-top: 0;
+    }
+    .side :global(.notice) {
+      margin: 0;
+    }
+    .body {
+      margin-top: 16px;
+    }
+    .block {
+      margin: 0;
+      padding: 24px 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+    }
+  }
+</style>

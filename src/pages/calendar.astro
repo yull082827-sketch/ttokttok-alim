@@ -4,10 +4,19 @@ import GuideShot from '../components/GuideShot.astro';
 import Layout from '../layouts/Layout.astro';
 import { getCalendars } from '../lib/data.server.ts';
 import { u } from '../lib/site.ts';
+import { getHousing } from '../lib/housing.server.ts';
+import { todayKST } from '../lib/deadline.ts';
+import { housingEvents } from '../lib/housing.ts';
 
 const cals = getCalendars();
 const base = new URL(u('/calendar/'), Astro.site);
-const items = [{ field: '전체 분야', slug: 'all', count: cals.all }, ...cals.fields];
+const today = todayKST();
+const housing = getHousing().listed;
+const items = [
+  { field: housing.length ? '지원금 전체 분야' : '전체 분야', slug: 'all', count: cals.all, what: '다가오는 마감' },
+  ...cals.fields.map((f) => ({ ...f, what: '다가오는 마감' })),
+  ...(housing.length ? [{ field: '청약·임대', slug: 'housing-notice', count: housing.flatMap((h) => housingEvents(h.schedule)).filter((e) => e.date >= today).length, what: '접수 시작·마감·발표' }] : []),
+];
 ---
 
 <Layout title="마감 알림 받기" active="calendar" description="분야별 지원금 마감 일정을 아이폰·구글 캘린더로 구독하세요. 마감 3일 전과 당일에 알림이 와요.">
@@ -43,7 +52,7 @@ const items = [{ field: '전체 분야', slug: 'all', count: cals.all }, ...cals
             <li class="card cal">
               <div>
                 <strong>{c.field}</strong>
-                <span class="small muted"> · 다가오는 마감 {c.count}건</span>
+                <span class="small muted"> · {c.what} {c.count}건</span>
               </div>
               <div class="btn-row">
                 <a class="btn btn-primary" href={webcal}>아이폰에서 구독</a>

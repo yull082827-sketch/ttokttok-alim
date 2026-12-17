@@ -52,14 +52,20 @@ import { u } from '../lib/site.ts';
     exportJson,
     importJson,
     backupDue,
-    STATUS_LABEL,
     STATUS_ORDER,
-    NEXT_ACTION,
-    NEXT_BUTTON,
+    isHousing,
+    statusLabel,
+    groupLabel,
+    nextAction,
+    nextButton,
     type SaveStatus,
     type SavedItem,
   } from '../lib/store.ts';
-  import { esc, u, today, toast, downloadIcs, detailUrl, deadlineTag } from '../lib/client.ts';
+  import { esc, u, today, toast, downloadIcs, detailUrl, pathOf, deadlineTag } from '../lib/client.ts';
+  import { HOUSING } from '../lib/flag.ts';
+  import { housingIcsEvents } from '../lib/housing-ics.ts';
+  import type { HousingEvent } from '../lib/housing.ts';
+  import type { IcsEvent } from '../lib/ics.ts';
   import { daysLeft } from '../lib/deadline.ts';
 
   interface Extra {
@@ -70,6 +76,7 @@ import { u } from '../lib/site.ts';
     contact: string;
     dk?: string;
     de?: string;
+    ev?: HousingEvent[]; // 청약 공고의 접수 시작·마감·발표
   }
 
   const boardEl = document.querySelector<HTMLElement>('[data-board]')!;
@@ -90,7 +97,7 @@ import { u } from '../lib/site.ts';
   function loadExtra(id: string) {
     if (id in extra || loading.has(id)) return;
     loading.add(id);
-    fetch(u(`/d/${encodeURIComponent(id)}.json`))
+    fetch(u(`${HOUSING && isHousing(id) ? '/housing' : ''}/d/${encodeURIComponent(id)}.json`))
       .then((r) => {
         if (r.status === 404) gone.add(id);
         return r.ok ? r.json() : null;
@@ -111,6 +118,13 @@ import { u } from '../lib/site.ts';
     return l?.dk ? { kind: l.dk, end: l.de, gone: false } : { kind: s.kind, end: s.end, gone: gone.has(s.id) };
   }
 
+  /** 캘린더에 넣을 일정. 지원금은 마감일 하나, 청약은 접수 시작·마감·발표 중 남은 것 */
+  function icsEvents(s: SavedItem): IcsEvent[] {
+    const c = current(s);
+    if (HOUSING && isHousing(s.id) && extra[s.id]?.ev) return housingIcsEvents({ id: s.id, name: s.name, url: detailUrl(s.id), events: extra[s.id]!.ev }).filter((e) => e.end >= t);
+    return c.kind === 'range' && c.end && daysLeft(c.end, t) >= 0 ? [{ id: s.id, name: s.name, end: c.end, url: detailUrl(s.id) }] : [];
+  }
+
   function urgency(s: SavedItem): string {
     const order = { docs: 0, interest: 1, applied: 2, paid: 3 }[s.status];
     const c = current(s);
@@ -126,11 +140,11 @@ import { u } from '../lib/site.ts';
       const state = i < cur ? 'done' : i === cur ? 'now' : 'todo';
       const date = s.dates[k] ? `<span class="step-date">${esc(s.dates[k]!.slice(5).replace('-', '.'))}</span>` : '';
       return `<li class="step ${state}">
-        <button type="button" data-set="${k}" ${i === cur ? 'aria-current="step"' : ''} aria-label="${STATUS_LABEL[k]}${
+        <button type="button" data-set="${k}" ${i === cur ? 'aria-current="step"' : ''} aria-label="${statusLabel(s.id, k)}${
           state === 'done' ? ' (완료)' : state === 'now' ? ' (현재 단계)' : ''
         }${i !== cur ? ', 이 단계로 바꾸기' : ''}">
           <span class="dot" aria-hidden="true">${state === 'done' ? '✓' : i + 1}</span>
-          <span class="step-label">${STATUS_LABEL[k]}</span>${date}
+          <span class="step-label">${statusLabel(s.id, k)}</span>${date}
         </button>
       </li>`;
     }).join('')}</ol>`;
@@ -159,7 +173,7 @@ import { u } from '../lib/site.ts';
       ${
         !total && !waiting
           ? `<p class="small muted">${
-              s.status === 'interest' ? '"서류 준비 시작"을 누르면 이 지원금의 구비서류로 체크리스트를 만들어 드려요.' : '데이터에 구비서류가 없어요. 필요한 서류를 직접 적어 두세요.'
+              HOUSING && isHousing(s.id) ? '공고 원문에 적힌 제출 서류를 여기에 옮겨 적고 하나씩 챙기세요.' : s.status === 'interest' ? '"서류 준비 시작"을 누르면 이 지원금의 구비서류로 체크리스트를 만들어 드려요.' : '데이터에 구비서류가 없어요. 필요한 서류를 직접 적어 두세요.'
             }</p>`
           : ''
       }
@@ -169,26 +183,27 @@ import { u } from '../lib/site.ts';
         <input class="input" id="add-${esc(s.id)}" data-focus="add-${esc(s.id)}" maxlength="300" placeholder="할 일 추가 (예: 주민센터 방문)" autocomplete="off" />
         <button class="btn" type="submit">추가</button>
       </form>
-      <p class="hint">서류 목록은 공공데이터 원문에서 가져와요. 최종 목록은 신청처 공고를 확인하세요.</p>
+      ${HOUSING && isHousing(s.id) ? '' : '<p class="hint">서류 목록은 공공데이터 원문에서 가져와요. 최종 목록은 신청처 공고를 확인하세요.</p>'}
     </details>`;
   }
 
   function card(s: SavedItem) {
     const c = current(s);
     const ex = extra[s.id];
-    const href = u(`/s/${encodeURIComponent(s.id)}/`);
+    const house = HOUSING && isHousing(s.id);
+    const href = pathOf(s.id);
     const nxt = nextStatus(s.status);
     const closed = c.kind === 'range' && c.end && daysLeft(c.end, t) < 0;
-    const canIcs = c.kind === 'range' && c.end && !closed;
+    const canIcs = icsEvents(s).length > 0;
     const docsLeft = s.todos.filter((x) => !x.done).length;
-    let action = NEXT_ACTION[s.status];
+    let action = nextAction(s.id, s.status);
     if (s.status === 'docs' && s.todos.length) action = docsLeft ? `서류·할 일 ${docsLeft}개가 남았어요` : '준비 끝! 공식 사이트에서 신청하세요';
-    if (s.status === 'applied' && s.dates.applied) action = `${s.dates.applied}에 신청했어요. 지급되면 "지급 완료"로 바꾸세요`;
+    if (s.status === 'applied' && s.dates.applied && !house) action = `${s.dates.applied}에 신청했어요. 지급되면 "지급 완료"로 바꾸세요`;
     if (closed && (s.status === 'interest' || s.status === 'docs')) action = '이번 신청 기간은 지났어요. 다음 공고를 기다리거나 찜을 정리하세요';
 
     const applyLink =
       ex?.apply && (s.status === 'docs' || s.status === 'interest')
-        ? `<a class="btn${s.status === 'docs' && !docsLeft ? ' btn-primary' : ''}" href="${esc(ex.apply)}" target="_blank" rel="noopener noreferrer">공식 사이트에서 신청<span class="sr-only">(새 창)</span></a>`
+        ? `<a class="btn${s.status === 'docs' && !docsLeft ? ' btn-primary' : ''}" href="${esc(ex.apply)}" target="_blank" rel="noopener noreferrer">${house ? '공고 원문 보기' : '공식 사이트에서 신청'}<span class="sr-only">(새 창)</span></a>`
         : '';
 
     return `<li class="card item status-${s.status}" data-id="${esc(s.id)}">
@@ -200,11 +215,11 @@ import { u } from '../lib/site.ts';
         </div>
         <div class="svc-tags">${deadlineTag(c.kind, c.end, t)}</div>
       </div>
-      ${c.gone ? '<p class="notice notice-warn small">최신 데이터에서 이 지원금이 사라졌어요. 종료됐을 수 있으니 신청처에서 확인하세요.</p>' : ''}
+      ${c.gone ? `<p class="notice notice-warn small">최신 데이터에서 이 ${house ? '공고가 사라졌어요. 취소됐거나 다시 올라왔을 수 있으니 공식 사이트' : '지원금이 사라졌어요. 종료됐을 수 있으니 신청처'}에서 확인하세요.</p>` : ''}
       ${stepper(s)}
       <p class="next"><strong>다음 할 일</strong> ${esc(action)}</p>
       <div class="btn-row">
-        ${nxt ? `<button type="button" class="btn ${s.status === 'docs' && docsLeft ? '' : 'btn-primary'}" data-next>${NEXT_BUTTON[s.status]}</button>` : ''}
+        ${nxt ? `<button type="button" class="btn ${s.status === 'docs' && docsLeft ? '' : 'btn-primary'}" data-next>${nextButton(s.id, s.status)}</button>` : ''}
         ${applyLink}
       </div>
       ${ex && (ex.receiver || ex.contact) && s.status !== 'paid' ? `<p class="small muted where">${ex.receiver ? `접수: ${esc(ex.receiver)}` : ''}${ex.receiver && ex.contact ? ' · ' : ''}${ex.contact ? `문의: ${esc(ex.contact)}` : ''}</p>` : ''}
@@ -218,7 +233,7 @@ import { u } from '../lib/site.ts';
       </details>
      </div>
       <div class="item-foot">
-        ${canIcs ? '<button type="button" class="btn btn-ghost" data-ics>마감일 캘린더에 추가</button>' : ''}
+        ${canIcs ? `<button type="button" class="btn btn-ghost" data-ics>${house ? '일정' : '마감일'} 캘린더에 추가</button>` : ''}
         <button type="button" class="btn btn-ghost" data-remove>찜 해제</button>
       </div>
     </li>`;
@@ -230,7 +245,7 @@ import { u } from '../lib/site.ts';
     const tabs: Array<[Filter, string, number]> = [
       ['all', '전체', all.length],
       ['active', '진행 중', active],
-      ...STATUS_ORDER.map((k) => [k, STATUS_LABEL[k], n(k)] as [Filter, string, number]),
+      ...STATUS_ORDER.map((k) => [k, groupLabel(all.map((s) => s.id), k), n(k)] as [Filter, string, number]),
     ];
     boardEl.innerHTML = tabs
       .map(
@@ -278,7 +293,7 @@ import { u } from '../lib/site.ts';
     setStatus(id, k);
     const s = getSaved()[id];
     if (s && k !== 'interest' && !s.todosSeeded && extra[id]) seedTodos(id, extra[id]!.docs);
-    toast(`"${STATUS_LABEL[k]}" 단계로 바꿨어요.`);
+    toast(`"${statusLabel(id, k)}" 단계로 바꿨어요.`);
   }
 
   listEl.addEventListener('click', (e) => {
@@ -313,8 +328,7 @@ import { u } from '../lib/site.ts';
       return;
     }
     if (target.closest('[data-ics]')) {
-      const c = current(s);
-      downloadIcs([{ id: s.id, name: s.name, end: c.end!, url: detailUrl(s.id) }], `마감-${s.id}.ics`);
+      downloadIcs(icsEvents(s), `마감-${s.id}.ics`);
       toast('캘린더 파일을 내려받았어요.');
     }
   });
@@ -367,9 +381,8 @@ import { u } from '../lib/site.ts';
 
   document.querySelector('[data-ics-all]')!.addEventListener('click', () => {
     const ev = Object.values(getSaved())
-      .map((s) => ({ s, c: current(s) }))
-      .filter(({ s, c }) => c.kind === 'range' && c.end && daysLeft(c.end, t) >= 0 && (s.status === 'interest' || s.status === 'docs'))
-      .map(({ s, c }) => ({ id: s.id, name: s.name, end: c.end!, url: detailUrl(s.id) }));
+      .filter((s) => s.status === 'interest' || s.status === 'docs' || (HOUSING && isHousing(s.id) && s.status === 'applied'))
+      .flatMap(icsEvents);
     if (!ev.length) return toast('마감일이 있는 진행 중 찜이 없어요.');
     downloadIcs(ev, '내-찜-마감.ics', '내 지원금 마감');
     toast(`마감 일정 ${ev.length}개를 캘린더 파일로 내려받았어요.`);

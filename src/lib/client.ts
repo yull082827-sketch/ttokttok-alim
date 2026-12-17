@@ -2,7 +2,8 @@
 import type { IndexItem, DataMeta } from './types.ts';
 import { trackEvent, EVENTS } from './analytics.ts';
 import { todayKST, daysLeft, deadlineClass, deadlineLabel } from './deadline.ts';
-import { getSaved, toggleSaved, STATUS_LABEL, type SavedItem } from './store.ts';
+import { HOUSING } from './flag.ts';
+import { getSaved, toggleSaved, statusLabel, isHousing, type SavedItem } from './store.ts';
 import { buildIcs, type IcsEvent } from './ics.ts';
 import { fieldSlug } from './fields.ts';
 
@@ -74,7 +75,7 @@ export function cardHTML(it: IndexItem, opts: { check?: boolean; saved?: Record<
   const mine = (opts.saved ?? getSaved())[it.i];
   const saved = !!mine;
   const tags = [
-    mine ? `<span class="tag tag-mine">내 진행: ${esc(STATUS_LABEL[mine.status])}</span>` : '',
+    mine ? `<span class="tag tag-mine">내 진행: ${esc(statusLabel(it.i, mine.status))}</span>` : '',
     deadlineTag(it.dk, it.de),
     it.t ? `<span class="tag">${esc(it.t)}</span>` : '',
     it.f ? `<span class="tag fld f-${fieldSlug(it.f)}">${esc(it.f)}</span>` : '',
@@ -144,5 +145,8 @@ export function downloadIcs(events: IcsEvent[], filename: string, calName?: stri
 }
 
 export function detailUrl(id: string) {
-  return `${location.origin}${u(`/s/${encodeURIComponent(id)}/`)}`;
+  return `${location.origin}${pathOf(id)}`;
 }
+
+/** 찜한 항목의 상세 화면 경로 */
+export const pathOf = (id: string) => u(`/${HOUSING && isHousing(id) ? 'housing' : 's'}/${encodeURIComponent(id)}/`);

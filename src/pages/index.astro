@@ -6,6 +6,8 @@ import { SITE_TAGLINE, u } from '../lib/site.ts';
 import { fieldSlug } from '../lib/fields.ts';
 import { getGuides } from '../lib/guides.server.ts';
 import { homeGuides } from '../lib/guides.ts';
+// 청약 기능이 꺼져 있으면 빈 컴포넌트다 (astro.config.mjs)
+import HousingHome from '#housing-home';
 
 const { meta } = getData();
 const guides = homeGuides(await getGuides());
@@ -84,6 +86,8 @@ const guides = homeGuides(await getGuides());
     )
   }
 
+  <HousingHome />
+
   <section class="section" aria-labelledby="soon-h" data-soon-section hidden>
     <div class="section-head">
       <h2 id="soon-h">이번 주 마감</h2>
@@ -101,7 +105,7 @@ const guides = homeGuides(await getGuides());
 <script>
   import { loadSoon, cardHTML, today, wireSaveButtons, u, esc } from '../lib/client.ts';
   import { daysLeft, deadlineLabel } from '../lib/deadline.ts';
-  import { getProfile, getSaved, STATUS_LABEL, STATUS_ORDER, NEXT_BUTTON } from '../lib/store.ts';
+  import { getProfile, getSaved, groupLabel, nextButton, STATUS_ORDER } from '../lib/store.ts';
   import { hasProfile, matchItem, profileCodes } from '../lib/match.ts';
 
   const t = today();
@@ -123,7 +127,7 @@ const guides = homeGuides(await getGuides());
     document.querySelector('.hero')!.after(box);
     document.querySelector<HTMLElement>('[data-pipe]')!.innerHTML = STATUS_ORDER.map((k) => {
       const n = all.filter((s) => s.status === k).length;
-      return `<li><a href="${u(`/saved/?tab=${k}`)}"><span class="n">${n}</span><span class="l">${STATUS_LABEL[k]}</span></a></li>`;
+      return `<li><a href="${u(`/saved/?tab=${k}`)}"><span class="n">${n}</span><span class="l">${groupLabel(all.map((s) => s.id), k)}</span></a></li>`;
     }).join('');
     const doing = all
       .filter((s) => s.status === 'interest' || s.status === 'docs')
@@ -134,7 +138,7 @@ const guides = homeGuides(await getGuides());
       ? doing
           .map((s) => {
             const left = s.todos.filter((x) => !x.done).length;
-            const what = s.status === 'docs' ? (s.todos.length ? `서류·할 일 ${left}개 남음` : '서류 준비 중') : `다음: ${NEXT_BUTTON[s.status]}`;
+            const what = s.status === 'docs' ? (s.todos.length ? `서류·할 일 ${left}개 남음` : '서류 준비 중') : `다음: ${nextButton(s.id, s.status)}`;
             const due =
               s.kind === 'range' && s.end
                 ? ` · <span${daysLeft(s.end, t) <= 3 ? ' class="urgent-text"' : ''}>${deadlineLabel('range', s.end, t)}</span>`

@@ -53,6 +53,8 @@ jobs:
     timeout-minutes: 30
     outputs:
       full: ${{ env.FULL }}
+      housing: ${{ steps.housing.outcome }}
+      housing_reason: ${{ steps.housing.outputs.reason }}
     env:
       FULL: ${{ (github.event_name != 'schedule' && inputs.light_run != true) || github.event.schedule == '0 21 * * *' }}
       SITE_URL: ${{ vars.SITE_URL }}
@@ -112,7 +114,68 @@ jobs:
         timeout-minutes: 10
         run: node scripts/check-links.ts
 
-      - run: npm run build
+      # ── 청약·공공주택 (config/features.json 이 꺼져 있어도 매일 수집한다) ──
+      # 지원금과 완전히 따로다: 아래 단계가 실패해도 지원금 수집·빌드·배포는 그대로 진행되고 이슈만 열린다.
+      # 어제 데이터와 날마다 성공 기록은 캐시로 이어 간다.
+      - name: 청약 어제 데이터 가져오기
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            data/housing.json
+            data/housing-meta.json
+            data/housing-raw.json
+          key: housing-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: housing-
+
+      - name: 청약 수집·검증 (실패해도 배포는 계속)
+        id: housing
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: |
+          mkdir -p out
+          echo "reason=시간 안에 끝나지 않았어요." >> "$GITHUB_OUTPUT"
+          if node scripts/housing-fetch.ts 2> out/housing-err.log; then exit 0; fi
+          cat out/housing-err.log
+          echo "reason=$(grep -m1 '청약 수집 실패:' out/housing-err.log | sed 's/^청약 수집 실패: //' | tr -d '\r' | cut -c1-600)" >> "$GITHUB_OUTPUT"
+          exit 1
+
+      - name: 청약 점검 (날짜·링크)
+        if: env.FULL == 'true'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: node scripts/housing-check.ts
+
+      - name: 청약 데이터 보관
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            data/housing.json
+            data/housing-meta.json
+            data/housing-raw.json
+          key: housing-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # 맥에서 확인: gh run download <실행 번호> -n housing-data -D data
+      - if: env.FULL == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: housing-data
+          path: data/housing*.json
+          retention-days: 14
+
+      - name: 빌드
+        run: |
+          if npm run build; then exit 0; fi
+          # 청약이 켜져 있을 때만: 청약을 빼고 한 번 더 (지원금 사이트는 멈추지 않는다)
+          if ! node -e "process.exit(require('./config/features.json').housing === true ? 0 : 1)"; then exit 1; fi
+          echo "::warning::빌드가 실패해서 청약 화면을 빼고 다시 빌드해요."
+          FEATURE_HOUSING=0 npm run build
 
       - name: 빌드 결과 확인
         run: |
@@ -269,6 +332,37 @@ jobs:
               gh issue close "$N" -R "$GITHUB_REPOSITORY" -c "복구됨: $(TZ=Asia/Seoul date '+%F %H:%M') 실행이 성공해 사이트가 최신 데이터로 배포됐어요. $RUN_URL"
             done
           done
+
+  # 청약 수집만 실패했을 때: 배포와 상관없이 이슈로만 알리고, 다시 성공하면 닫는다
+  housing-alert:
+    needs: build
+    if: always() && (needs.build.outputs.housing == 'success' || needs.build.outputs.housing == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      OK: ${{ needs.build.outputs.housing == 'success' }}
+      FULL: ${{ needs.build.outputs.full }}
+      REASON: ${{ needs.build.outputs.housing_reason }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: 청약 수집 알림
+        continue-on-error: true
+        run: |
+          TITLE="청약 수집 실패"
+          NUM=$(gh issue list -R "$R" --state open --label 묶음:개발 --json number,title -q ".[] | select(.title == \"$TITLE\") | .number" | head -1)
+          NOW=$(TZ=Asia/Seoul date '+%F %H:%M')
+          if [ "$OK" = true ]; then
+            [ -z "$NUM" ] || gh issue close "$NUM" -R "$R" -c "복구됨: $NOW 청약 수집이 성공했어요. $RUN_URL"
+          else
+            BODY=$(printf '@%s %s 청약 수집이 실패했어요.\n\n- 사유: %s\n- 지원금 사이트에는 영향이 없어요. 실패한 출처의 청약 데이터만 어제 것을 그대로 써요.\n- 로그: %s\n\n다음 수집이 성공하면 이 이슈는 자동으로 닫혀요.' "$OWNER" "$NOW" "$REASON" "$RUN_URL")
+            if [ -z "$NUM" ]; then gh issue create -R "$R" -t "$TITLE" -b "$BODY" -l "경보:높음" -l "묶음:개발"
+            elif [ "$FULL" = true ]; then gh issue comment "$NUM" -R "$R" -b "$BODY"; fi
+          fi
 
   # 실패: 이슈(저장소 주인 @멘션 → 메일) + 실패 리포트 커밋
   notify-failure:

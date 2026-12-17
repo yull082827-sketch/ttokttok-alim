@@ -1,0 +1,285 @@
+---
+// 청약·공공주택 목록 (기능 스위치가 켜졌을 때만 만들어진다)
+import Layout from '../layouts/Layout.astro';
+import Caution from './Caution.astro';
+import { getHousing, sourceDates, HOUSING_DATA_SOURCES } from '../lib/housing.server.ts';
+import { HOUSING_KINDS, housingStatus, sortHousing, toItem } from '../lib/housing.ts';
+import { housingCard } from '../lib/housing-card.ts';
+import { SIDO_KEYS } from '../lib/region.ts';
+import { todayKST } from '../lib/deadline.ts';
+import { getGuides } from '../lib/guides.server.ts';
+import { u } from '../lib/site.ts';
+
+const today = todayKST();
+const items = getHousing().listed.map(toItem);
+// 첫 화면(마감된 것 빼고 마감 임박순)을 미리 그려 둔다. 목록 파일이 오면 브라우저가 같은 규칙으로 다시 그린다
+const open = sortHousing(items, 'deadline', today).filter((it) => housingStatus({ start: it.st, end: it.de }, today) !== '마감');
+const first = open.slice(0, 20).map((it) => housingCard(it, today)).join('');
+const guides = (await getGuides()).filter((g) => g.feature === 'housing');
+---
+
+<Layout title="청약·공공임대 공고" active="housing" noAds description="LH·마이홈·청약홈에 올라온 공공임대, 공공분양, 민간분양, 무순위 공고의 접수 일정을 지역과 유형으로 찾아보세요.">
+  <h1>청약·공공임대 공고</h1>
+  <p class="muted">LH·마이홈·청약홈에 올라온 공고의 접수 일정을 한곳에서 봐요.</p>
+  <Caution full />
+
+ <div class="finder">
+  <form class="filters" data-filters>
+    <div class="side">
+      <div class="row">
+        <div>
+          <label class="lab" for="sido">지역</label>
+          <select class="input" id="sido">
+            <option value="">모든 지역</option>
+            {SIDO_KEYS.map((s) => <option value={s}>{s}</option>)}
+          </select>
+        </div>
+        <div>
+          <label class="lab" for="kind">유형</label>
+          <select class="input" id="kind">
+            <option value="">모든 유형</option>
+            {HOUSING_KINDS.map((k) => <option value={k}>{k}</option>)}
+          </select>
+        </div>
+        <div>
+          <label class="lab" for="st">상태</label>
+          <select class="input" id="st">
+            <option value="">마감 안 된 공고</option>
+            <option value="접수 예정">접수 예정</option>
+            <option value="접수 중">접수 중</option>
+            <option value="마감">마감</option>
+          </select>
+        </div>
+        <div>
+          <label class="lab" for="sort">정렬</label>
+          <select class="input" id="sort">
+            <option value="deadline">접수 마감 임박순</option>
+            <option value="start">접수 시작순</option>
+            <option value="recent">최근 공고순</option>
+          </select>
+        </div>
+      </div>
+      <div data-mine-row hidden>
+        <label class="switch"><input type="checkbox" id="mine" /> <span>내 조건 관련 공고 먼저 보기</span></label>
+        <p class="hint">내 지역·상황과 관련 있어 보이는 공고를 위로 올려요. 신청 자격이 있다는 뜻은 아니에요. <a href={u('/profile/')}>조건 바꾸기</a></p>
+      </div>
+      <p class="small" data-no-profile hidden><a href={u('/profile/')}>내 조건을 넣으면</a> 내 지역 공고를 먼저 볼 수 있어요.</p>
+    </div>
+  </form>
+
+  <div class="found">
+    <h2 class="sr-only">공고 목록</h2>
+    <p class="count" aria-live="polite" data-count>{items.length ? <strong>{open.length.toLocaleString('ko-KR')}건</strong> : '공고를 불러오지 못했어요. 청약홈이나 LH청약플러스에서 확인해 주세요.'}</p>
+    <ul class="list results" data-results set:html={first}></ul>
+    <nav class="pager" aria-label="페이지" data-pager></nav>
+  </div>
+ </div>
+
+  {
+    guides.length > 0 && (
+      <section class="section" aria-labelledby="hg-h">
+        <h2 id="hg-h">청약 가이드</h2>
+        <ul class="plain-list">{guides.map((g) => <li><a href={u(`/guides/${g.id}/`)}>{g.title}</a></li>)}</ul>
+      </section>
+    )
+  }
+
+  <p class="small muted src">
+    출처: {HOUSING_DATA_SOURCES.map((s, i) => <Fragment>{i > 0 && ', '}<a href={s.url} target="_blank" rel="noopener noreferrer">{s.name}<span class="sr-only"> (새 창)</span></a></Fragment>)} (공공데이터포털).
+    {sourceDates().length > 0 && <Fragment> 데이터 기준일: {sourceDates().map((s) => `${s.label} ${s.date}`).join(', ')}.</Fragment>}
+    서울(SH)·경기(GH) 같은 지방공사의 임대 공고는 빠져 있을 수 있으니 각 공사 홈페이지도 확인하세요.
+  </p>
+<script>
+  import { u, today, wireSaveButtons } from '../lib/client.ts';
+  import { getProfile, getSaved } from '../lib/store.ts';
+  import { hasProfile } from '../lib/match.ts';
+  import { housingStatus, inSido, interest, sortHousing, type HousingItem, type HousingSort } from '../lib/housing.ts';
+  import { housingCard } from '../lib/housing-card.ts';
+
+  const PER = 20;
+  const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+  const sel = { sido: $<HTMLSelectElement>('#sido'), kind: $<HTMLSelectElement>('#kind'), st: $<HTMLSelectElement>('#st'), sort: $<HTMLSelectElement>('#sort') };
+  const mine = $<HTMLInputElement>('#mine');
+  const t = today();
+  const p = getProfile();
+  const hasP = hasProfile(p);
+  const sp = new URLSearchParams(location.search);
+  for (const [k, el] of Object.entries(sel)) {
+    const v = sp.get(k) ?? '';
+    if ([...el.options].some((o) => o.value === v)) el.value = v;
+  }
+  mine.checked = hasP && sp.get('mine') !== '0';
+  let page = Math.max(1, Number(sp.get('page')) || 1);
+  $<HTMLElement>(hasP ? '[data-mine-row]' : '[data-no-profile]').hidden = false;
+
+  let items: HousingItem[] = [];
+  function render() {
+    const want = sel.st.value;
+    let rows = items.filter((it) => {
+      const st = housingStatus({ start: it.st, end: it.de }, t);
+      return inSido(it, sel.sido.value) && (!sel.kind.value || it.k === sel.kind.value) && (want ? st === want : st !== '마감');
+    });
+    rows = sortHousing(rows, sel.sort.value as HousingSort, t);
+    const score = new Map(rows.map((it) => [it, mine.checked && hasP ? interest(it, p!) : 0]));
+    if (mine.checked && hasP) rows = [...rows].sort((a, b) => score.get(b)! - score.get(a)!);
+
+    const pages = Math.max(1, Math.ceil(rows.length / PER));
+    page = Math.min(page, pages);
+    const saved = getSaved();
+    $('[data-count]').innerHTML = `<strong>${rows.length.toLocaleString('ko-KR')}건</strong>`;
+    $('[data-results]').innerHTML = rows.length
+      ? rows.slice((page - 1) * PER, page * PER).map((it) => housingCard(it, t, { saved, mine: score.get(it)! > 0 })).join('')
+      : '<li class="card empty">조건에 맞는 공고가 없어요.<br />지역이나 유형을 넓혀 보세요.</li>';
+    const btn = (n: number, label: string, cur = false) => `<button type="button" class="btn${cur ? ' btn-primary' : ''}" data-page="${n}"${cur ? ' aria-current="page"' : ''}>${label}${/\d/.test(label) ? '<span class="sr-only">쪽</span>' : ''}</button>`;
+    let h = '';
+    if (pages > 1) {
+      const from = Math.max(1, Math.min(page - 2, pages - 4));
+      if (page > 1) h += btn(page - 1, '이전');
+      for (let n = from; n <= Math.min(pages, from + 4); n++) h += btn(n, String(n), n === page);
+      if (page < pages) h += btn(page + 1, '다음');
+    }
+    $('[data-pager]').innerHTML = h;
+
+    const q = new URLSearchParams();
+    for (const [k, el] of Object.entries(sel)) if (el.value && el.value !== 'deadline') q.set(k, el.value);
+    if (hasP && !mine.checked) q.set('mine', '0');
+    if (page > 1) q.set('page', String(page));
+    history.replaceState(null, '', location.pathname + (q.size ? `?${q}` : ''));
+  }
+  for (const el of [...Object.values(sel), mine]) el.addEventListener('change', () => ((page = 1), render()));
+  $('[data-filters]').addEventListener('submit', (e) => e.preventDefault());
+  $('[data-pager]').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-page]');
+    if (!b) return;
+    page = +b.dataset.page!;
+    render();
+    $('.found').scrollIntoView();
+  });
+  wireSaveButtons();
+  fetch(u('/housing/index.json'))
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then((list: HousingItem[]) => {
+      if (!list.length) return;
+      items = list;
+      render();
+    })
+    .catch(() => {
+      $('[data-count]').textContent = '필터를 쓸 수 없어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
+    });
+</script>
+</Layout>
+
+<style>
+  .side {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .lab {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-2);
+  }
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .switch input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+  }
+  .side p {
+    margin: 0;
+  }
+  .found {
+    scroll-margin-top: 80px;
+  }
+  .count {
+    margin: 20px 0 12px;
+  }
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    margin-top: 24px;
+  }
+  .pager :global(.btn) {
+    min-width: 44px;
+    padding: 8px 12px;
+  }
+  .plain-list {
+    margin: 0;
+    padding-left: 1.2em;
+  }
+  .plain-list li {
+    padding: 6px 0;
+  }
+  .src {
+    margin-top: 28px;
+  }
+  @media (min-width: 1024px) {
+    .finder {
+      display: grid;
+      grid-template-columns: 232px minmax(0, 1fr);
+      column-gap: 48px;
+      margin-top: 24px;
+    }
+    .side {
+      position: sticky;
+      top: calc(var(--header-h) + 20px);
+      margin: 0;
+    }
+    .row {
+      grid-template-columns: 1fr;
+    }
+    .count {
+      margin: 0 0 12px;
+    }
+    .results {
+      gap: 0;
+      border-top: 1px solid var(--line-strong);
+    }
+    .results :global(.svc) {
+      grid-template-columns: minmax(0, 1fr) 208px 44px;
+      gap: 2px 24px;
+      padding: 18px 12px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .results :global(.svc:hover) {
+      background: var(--bg-sunk);
+    }
+    .results :global(.svc-title) {
+      font-size: 1.1rem;
+    }
+    .results :global(.svc-sum) {
+      grid-column: 1;
+      margin: 4px 0 0;
+    }
+    .results :global(.svc-tags) {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
+    .results :global(.svc-save) {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
+  }
+</style>

@@ -7,6 +7,10 @@ export interface IcsEvent {
   summary?: string;
   howToApply?: string;
   url?: string;
+  /** 제목 앞 [ ] 안의 말. 없으면 마감 */
+  label?: string;
+  /** 설명 끝에 붙는 확인 안내. 없으면 ICS_NOTICE */
+  notice?: string;
 }
 
 export const ICS_NOTICE = '비공식 안내 서비스입니다. 최종 자격과 기한은 신청처에서 확인하세요.';
@@ -73,11 +77,12 @@ export function buildIcs(
     L.push(`X-PUBLISHED-TTL:PT${opts.refreshHours}H`);
   }
   for (const e of events) {
+    const label = e.label ?? '마감';
     const desc = [
       firstLine(e.summary),
       e.howToApply ? `신청 방법: ${firstLine(e.howToApply, 80)}` : '',
       e.url ?? '',
-      ICS_NOTICE,
+      e.notice ?? ICS_NOTICE,
     ]
       .filter(Boolean)
       .join('\n');
@@ -87,7 +92,7 @@ export function buildIcs(
       `DTSTAMP:${stamp(now)}`,
       `DTSTART;VALUE=DATE:${ymd(e.end)}`,
       `DTEND;VALUE=DATE:${ymd(nextDay(e.end))}`,
-      `SUMMARY:${esc(`[마감] ${e.name}`)}`,
+      `SUMMARY:${esc(`[${label}] ${e.name}`)}`,
       `DESCRIPTION:${esc(desc)}`,
       'TRANSP:TRANSPARENT',
     );
@@ -96,12 +101,12 @@ export function buildIcs(
     L.push(
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      `DESCRIPTION:${esc(`3일 뒤 마감: ${e.name}`)}`,
+      `DESCRIPTION:${esc(`3일 뒤 ${label}: ${e.name}`)}`,
       'TRIGGER;RELATED=START:-P2DT15H',
       'END:VALARM',
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      `DESCRIPTION:${esc(`오늘 마감: ${e.name}`)}`,
+      `DESCRIPTION:${esc(`오늘 ${label}: ${e.name}`)}`,
       'TRIGGER;RELATED=START:PT9H',
       'END:VALARM',
       'END:VEVENT',

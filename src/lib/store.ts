@@ -1,5 +1,7 @@
 // localStorage 래퍼. 조건·찜·진행 상태·체크리스트·메모는 브라우저 밖으로 나가지 않는다.
 import type { Profile } from './match.ts';
+import { HOUSING } from './flag.ts';
+import { isHousingId } from './housing.ts';
 
 export type SaveStatus = 'interest' | 'docs' | 'applied' | 'paid';
 
@@ -24,6 +26,23 @@ export const NEXT_BUTTON: Record<SaveStatus, string> = {
   applied: '지급 완료로 표시',
   paid: '',
 };
+
+// 청약 공고는 같은 네 단계를 다른 말로 부른다: 관심 → 서류 준비 → 청약 신청 → 당첨 발표 확인
+const H_LABEL: Record<SaveStatus, string> = { interest: '관심', docs: '서류 준비', applied: '청약 신청', paid: '당첨 발표 확인' };
+const H_ACTION: Record<SaveStatus, string> = {
+  interest: '공고 원문에서 신청 자격과 일정을 읽고, 신청하려면 서류 준비를 시작하세요',
+  docs: '공고 원문의 제출 서류를 적어 두고, 접수 기간에 공식 사이트에서 청약하세요',
+  applied: '당첨자 발표일에 공식 사이트에서 결과를 확인하세요',
+  paid: '발표를 확인했어요. 당첨됐다면 서류 제출과 계약 일정을 원문에서 확인하세요',
+};
+const H_BUTTON: Record<SaveStatus, string> = { interest: '서류 준비 시작', docs: '청약 신청으로 표시', applied: '당첨 발표 확인으로 표시', paid: '' };
+/** 찜한 것이 청약 공고인지 (기능이 꺼져 있으면 늘 아님) */
+export const isHousing = (id: string): boolean => !!HOUSING && isHousingId(id);
+export const statusLabel = (id: string, s: SaveStatus) => (HOUSING && isHousingId(id) ? H_LABEL : STATUS_LABEL)[s];
+export const nextAction = (id: string, s: SaveStatus) => (HOUSING && isHousingId(id) ? H_ACTION : NEXT_ACTION)[s];
+export const nextButton = (id: string, s: SaveStatus) => (HOUSING && isHousingId(id) ? H_BUTTON : NEXT_BUTTON)[s];
+/** 지원금과 청약이 섞인 묶음의 단계 이름 */
+export const groupLabel = (ids: string[], s: SaveStatus) => (HOUSING && s === 'paid' && ids.some(isHousingId) ? '지급·발표 확인' : STATUS_LABEL[s]);
 
 /** 본인확인필요 구비서류는 행정정보 공동이용에 동의하면 따로 안 내도 돼서 한 줄로 묶는다 */
 export const CONSENT_TODO = (n: number) => `행정정보 공동이용 동의하기 (안 하면 확인 서류 ${n}개를 직접 제출)`;
