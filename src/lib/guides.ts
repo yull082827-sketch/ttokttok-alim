@@ -28,6 +28,17 @@ export function cardIds(html: string): string[] {
   return splitBody(html).flatMap((p) => ('card' in p ? [p.card] : []));
 }
 
+/**
+ * 마크다운 규칙은 `**30%**를`처럼 닫는 별표 앞이 기호이고 뒤에 글자가 붙으면 굵게 바꾸지 않는다.
+ * 한국어는 조사가 붙어 자주 생기므로 남은 별표를 굵게 바꾼다. 코드 안은 그대로 둔다.
+ */
+export function fixBold(html: string): string {
+  return html
+    .split(/(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>)/)
+    .map((x, i) => (i % 2 ? x : x.replace(/\*\*(?!\s)([^*<>\n]+?)(?<!\s)\*\*/g, '<strong>$1</strong>')))
+    .join('');
+}
+
 /** 사이트 안 링크에는 하위 경로를 붙이고, 바깥 링크는 새 창 + noopener 로 연다 */
 export function fixLinks(html: string, base: string): string {
   const b = base.replace(/\/$/, '');

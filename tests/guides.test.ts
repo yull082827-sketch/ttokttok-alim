@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { splitBody, cardIds, fixLinks, relatedGuides, ogFile, xmlEsc, GUIDE_CATEGORIES } from '../src/lib/guides.ts';
+import { splitBody, cardIds, fixBold, fixLinks, relatedGuides, ogFile, xmlEsc, GUIDE_CATEGORIES } from '../src/lib/guides.ts';
 
 test('본문을 지원금 카드 자리에서 나눈다', () => {
   const html = '<p>앞</p>\n<SupportCard id="A1" />\n<p>가운데</p><p><SupportCard id="B2"></SupportCard></p><p>뒤</p>';
@@ -21,6 +21,11 @@ test('링크: 안쪽은 하위 경로, 바깥은 새 창과 noopener', () => {
   const out = fixLinks('<a href="https://www.gov.kr/">정부24</a>', '/repo');
   assert.match(out, /href="https:\/\/www\.gov\.kr\/" target="_blank" rel="noopener noreferrer"/);
   assert.match(out, /새 창/);
+});
+
+test('조사가 붙어 안 바뀐 굵은 글씨를 고치고, 코드와 홀로 있는 별표는 둔다', () => {
+  assert.equal(fixBold('<li>청년은 **30%**를, **군 복무(가산)**은</li>'), '<li>청년은 <strong>30%</strong>를, <strong>군 복무(가산)</strong>은</li>');
+  for (const same of ['<code>**가%**나</code>', '<pre><code>**가%**나</code></pre>', '<p>2 ** 3 ** 4</p>', '<p><strong>가</strong></p>']) assert.equal(fixBold(same), same);
 });
 
 test('관련 글: 자기 자신은 빼고, 같은 분류·같은 지원금을 먼저, 3개까지', () => {

@@ -2,7 +2,7 @@
 import { getCollection } from 'astro:content';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cardIds, ogFile, type GuideLike } from './guides.ts';
+import { cardIds, fixBold, ogFile, type GuideLike } from './guides.ts';
 
 export interface Guide extends GuideLike {
   title: string;
@@ -26,7 +26,7 @@ async function load(): Promise<Guide[]> {
   const entries = await getCollection('guides');
   return entries
     .map(({ id, data, rendered }) => {
-      const html = rendered?.html ?? '';
+      const html = fixBold(rendered?.html ?? '');
       const file = ogFile(id, data.title);
       const has = existsSync(resolve(process.cwd(), 'public/og/guides', file));
       if (!has) console.warn(`[가이드] ${id}: 공유 이미지가 없어 공통 이미지를 써요. npm run guide-og 로 만드세요.`);
