@@ -47,6 +47,14 @@ export function fixLinks(html: string, base: string): string {
     .replace(/<a\b([^>]*?\shref="https?:\/\/[^"]*"[^>]*)>([\s\S]*?)<\/a>/g, '<a$1 target="_blank" rel="noopener noreferrer">$2<span class="sr-only"> (새 창)</span></a>');
 }
 
+/** 정부 데이터에서 빠진 지원금으로 가는 링크는 없는 화면이 열리므로 글자만 남긴다 */
+export function dropDeadLinks(html: string, has: (id: string) => boolean): string {
+  return html.replace(/<a href="\/s\/([^"/]+)\/?">([\s\S]*?)<\/a>/g, (m, id: string, text: string) => (has(decodeURIComponent(id)) ? m : text));
+}
+
+/** 유효 기한 다음 날부터 지난 글. today 는 한국 날짜 YYYY-MM-DD */
+export const isPast = (expires: Date | undefined, today: string) => !!expires && isoDay(expires) < today;
+
 export interface GuideLike {
   id: string;
   category: string;

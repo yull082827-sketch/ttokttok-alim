@@ -42,6 +42,8 @@ const ld = {
         <p class="small muted">작성일 <time datetime={isoDay(g.published)}>{isoDay(g.published)}</time></p>
       </header>
 
+      {g.past && <p class="notice"><strong>기한이 지난 글이에요.</strong> {isoDay(g.expires!)}까지의 내용이라 지금과 다를 수 있어요. <a href={u('/list/?sort=deadline')}>지금 신청할 수 있는 지원금 보기</a></p>}
+
       <div class="prose">
         {parts.map((p) => ('card' in p ? <SupportCard id={p.card} /> : <Fragment set:html={p.html} />))}
       </div>

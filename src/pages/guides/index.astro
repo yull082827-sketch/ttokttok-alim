@@ -17,7 +17,7 @@ const guides = await getGuides();
       guides.map((g) => (
         <li class="card svc">
           <div>
-            <p class="cat"><span class="tag tag-d">{g.category}</span></p>
+            <p class="cat"><span class="tag tag-d">{g.category}</span>{g.past && <> <span class="tag tag-closed">지난 글</span></>}</p>
             <h2 class="svc-title"><a href={u(`/guides/${g.id}/`)}>{g.title}</a></h2>
           </div>
           <p class="svc-sum">{g.description}</p>
