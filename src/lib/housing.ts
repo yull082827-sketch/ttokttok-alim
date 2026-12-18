@@ -199,16 +199,20 @@ export interface HousingMeta {
   /** 날마다 수집 결과. 공개 전 "7일 연속 성공" 확인에 쓴다 */
   /** 마지막 점검 결과 (housing-check.ts) */
   check?: { date: string; dateFail: number; links?: { total: number; broken: number; uncertain: number } };
-  history: Array<{ date: string; ok: number; fail: number; count: number; errors: string[] }>;
+  /** last: 그날 마지막 수집이 성공했는지 (12-19 부터 기록. 없으면 fail 0 으로 판단) */
+  history: Array<{ date: string; ok: number; fail: number; count: number; errors: string[]; last?: boolean }>;
 }
 
-/** 오늘(또는 어제)부터 거꾸로 센 연속 성공일. 하루라도 성공이 없거나 실패가 있으면 끊긴다 */
+/**
+ * 오늘(또는 어제)부터 거꾸로 센 연속 성공일. 그날 마지막 수집이 성공했으면 성공한 날이다
+ * (하루 4번 중 잠깐 실패했다가 회복한 날은 성공. 운영자 결정 2026-12-19)
+ */
 export function successStreak(history: HousingMeta['history'], today: string): number {
   const by = new Map(history.map((h) => [h.date, h]));
   const back = (n: number) => new Date(Date.parse(today) - n * 86400e3).toISOString().slice(0, 10);
   const good = (d: string) => {
     const h = by.get(d);
-    return !!h && h.ok > 0 && h.fail === 0 && h.count > 0;
+    return !!h && h.ok > 0 && h.count > 0 && (h.last ?? h.fail === 0);
   };
   let i = by.has(today) ? 0 : 1;
   let n = 0;

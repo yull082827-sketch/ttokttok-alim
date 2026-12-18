@@ -43,7 +43,7 @@ if (process.argv[1]?.endsWith('housing-check.ts')) {
   }
   const streak = successStreak(meta.history, today);
   out.push(`연속 수집 성공 ${streak}일 ${streak >= 7 ? '통과' : '(7일 필요)'}`);
-  for (const h of meta.history.slice(-8)) out.push(`  ${h.date} 성공 ${h.ok}회 실패 ${h.fail}회 ${h.count}건${h.errors.length ? ` ${h.errors.at(-1)}` : ''}`);
+  for (const h of meta.history.slice(-8)) out.push(`  ${h.date} 성공 ${h.ok}회 실패 ${h.fail}회 ${h.count}건${h.last === false ? ' (마지막 수집 실패)' : ''}${h.errors.length ? ` ${h.errors.at(-1)}` : ''}`);
   const ready = streak >= 7 && d.rate <= 0.1 && !!links && links.total > 0 && links.broken / links.total <= 0.05;
   console.log(out.join('\n'));
   // 공개 준비가 끝났다고 알리는 데만 쓴다. 스위치는 운영자 말이 있어야 켠다 (daily.yml 의 housing-alert)

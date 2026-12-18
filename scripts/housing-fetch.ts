@@ -221,7 +221,7 @@ export async function collect(api: Api, prev: { store: Store; housing: Housing[]
     count: housing.length,
     sources,
     ...(prev.meta?.check ? { check: prev.meta.check } : {}),
-    history: [...hist, { date: today, ok: d.ok + +good, fail: d.fail + +!good, count: housing.length, errors: [...d.errors, ...errors].slice(-6) }].slice(-60),
+    history: [...hist, { date: today, ok: d.ok + +good, fail: d.fail + +!good, count: housing.length, errors: [...d.errors, ...errors].slice(-6), last: good }].slice(-60),
   };
   return { store, housing, meta, errors };
 }

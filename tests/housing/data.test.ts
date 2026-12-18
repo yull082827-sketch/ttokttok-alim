@@ -125,12 +125,16 @@ test('한 출처가 실패하면 그 출처만 어제 것, 나머지는 새로. 
   const a = await collect(okApi, prev0(), NOW, () => {});
   assert.equal(a.errors.length, 0);
   assert.equal(a.housing.length, 2);
-  assert.deepEqual(a.meta.history, [{ date: T, ok: 1, fail: 0, count: 2, errors: [] }]);
+  assert.deepEqual(a.meta.history, [{ date: T, ok: 1, fail: 0, count: 2, errors: [], last: true }]);
   const b = await collect({ ...okApi, applyhome: async () => { throw new Error('HTTP 500'); } }, a, new Date('2026-12-19T01:00:00Z'), () => {});
   assert.equal(b.errors.length, 1);
   assert.equal(b.housing.length, 2);
   assert.equal(b.meta.sources.applyhome.fetchedAt, NOW.toISOString());
   assert.equal(b.meta.history.at(-1)!.fail, 1);
+  assert.equal(b.meta.history.at(-1)!.last, false);
+  const c = await collect(okApi, b, new Date('2026-12-19T07:00:00Z'), () => {});
+  assert.deepEqual([c.meta.history.at(-1)!.ok, c.meta.history.at(-1)!.fail, c.meta.history.at(-1)!.last], [1, 1, true]);
+  assert.equal(successStreak(c.meta.history, '2026-12-19'), 2);
 });
 
 test('모두 실패해도 어제 데이터가 그대로 남는다', async () => {
@@ -153,6 +157,9 @@ test('연속 성공일: 빠진 날·실패한 날에서 끊기고, 오늘 아직
   assert.equal(successStreak([h('2026-12-15'), h('2026-12-17'), h(T)], T), 2);
   assert.equal(successStreak([h('2026-12-16'), h('2026-12-17', 1), h(T)], T), 1);
   assert.equal(successStreak([], T), 0);
+  // 중간에 실패했어도 그날 마지막 수집이 성공이면 이어진다. 마지막이 실패면 끊긴다
+  assert.equal(successStreak([h('2026-12-16'), { ...h('2026-12-17', 1), last: true }, h(T)], T), 3);
+  assert.equal(successStreak([h('2026-12-16'), { ...h('2026-12-17'), last: false }, h(T)], T), 1);
 });
 
 test('상태와 글자', () => {
