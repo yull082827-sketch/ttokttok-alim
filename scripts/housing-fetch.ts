@@ -64,7 +64,9 @@ async function getJson(url: string, tries = 4): Promise<any> {
         throw new Error(`JSON 아님 ${msg || text.slice(0, 80)}`);
       }
     } catch (e) {
-      last = hide(String((e as Error).message ?? e));
+      // 'fetch failed' 만으로는 원인을 알 수 없어서 연결 오류 코드(시간 초과·거절 등)를 같이 남긴다
+      const code = (e as { cause?: { code?: string } })?.cause?.code ?? ((e as Error)?.name === 'TimeoutError' ? '60초 응답 없음' : '');
+      last = hide(String((e as Error).message ?? e)) + (code ? ` (${code})` : '');
       if (e instanceof GateError) throw new GateError(last);
       if (i < tries) await sleep(1500 * 2 ** (i - 1));
     }
